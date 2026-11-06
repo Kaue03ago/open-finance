@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+.gradle/
+.gradle-user-home/
+.kotlin/
+.tools/
+build/
+.idea/
+*.iml
+out/
+output/
+*.log
