@@ -1,0 +1,6 @@
+{
+  "connections": [
+    { "id": "BB", "name": "Meu BANCO", "itemId": "AED" },
+    { "id": "AA", "name": "Meu BANCO y", "itemId": "ABCDE" }
+  ]
+}

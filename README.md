@@ -52,3 +52,7 @@ Comece pelo [índice da documentação](documentacao/README.md).
 - [Todas as rotas](documentacao/api/rotas.md)
 
 O `.env` existente permanece na raiz por compatibilidade. Seu conteúdo não foi lido ou alterado na reorganização. Arquivos gerados anteriormente, como caches Gradle e `build/` na raiz, podem continuar presentes e são ignorados pelo Git; novos builds do backend geram resultados em `backend/build/`.
+
+## Vários bancos
+
+Cadastre as conexões em `connections.local.json` na raiz, usando `connections.example.json` como modelo. O arquivo local fica fora do Git. Veja o [guia de configuração e seleção](documentacao/guias/multiplos-bancos.md).

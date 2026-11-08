@@ -15,15 +15,15 @@ fun main(args: Array<String>) {
         return
     }
     val demo = "--demo" in args
-    val config = if (demo) Config("offline", "offline", BILLING_DEMO_ITEM) else Config.load()
-    val client = if (demo) PluggyClient(config, BillingDemoTransport()) else PluggyClient(config)
-    val server = LocalApi(BillingService(config, client))
+    val connections = if (demo) ConnectionRegistry.demo() else ConnectionRegistry.load()
+    val server = LocalApi(connections)
     Runtime.getRuntime().addShutdownHook(Thread { server.close() })
     server.start()
     println("API local: http://127.0.0.1:${server.port} (${if (demo) "demonstração offline" else "Pluggy"}). Ctrl+C para encerrar.")
 }
 
-class LocalApi(private val billing: BillingService, port: Int = 8080) : AutoCloseable {
+class LocalApi(private val connections: ConnectionRegistry, port: Int = 8080) : AutoCloseable {
+    constructor(billing: BillingService, port: Int = 8080) : this(ConnectionRegistry.single(billing), port)
     private val executor = Executors.newFixedThreadPool(4)
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 32).apply {
         this.executor = this@LocalApi.executor
@@ -53,7 +53,19 @@ class LocalApi(private val billing: BillingService, port: Int = 8080) : AutoClos
                 exchange.responseHeaders.set("Allow", "GET")
                 error(exchange, 405, "METHOD_NOT_ALLOWED", "Esta API oferece somente consultas GET."); return
             }
-            val path = exchange.requestURI.path
+            val requestedPath = exchange.requestURI.path
+            if (requestedPath == "/api/v1/connections") {
+                if (exchange.requestURI.rawQuery != null) {
+                    error(exchange, 400, "INVALID_QUERY", "A listagem de conexões não aceita parâmetros."); return
+                }
+                json(exchange, connections.list()); return
+            }
+            if (requestedPath == "/health" && exchange.requestURI.rawQuery == null) {
+                json(exchange, buildJsonObject { put("status", "UP") }); return
+            }
+            val scoped = Regex("/api/v1/connections/([a-zA-Z0-9-]+)(/.*)").matchEntire(requestedPath)
+            val path = if (scoped == null) requestedPath else "/api/v1" + scoped.groupValues[2]
+            val billing by lazy { connections.service(scoped?.groupValues?.get(1)) }
             val cardsBills = Regex("/api/v1/cards/([A-Za-z0-9-]+)/bills").matchEntire(path)
             val billRoute = Regex("/api/v1/bills/([A-Za-z0-9-]+)(?:/(transactions|export))?").matchEntire(path)
             val statementRoute = Regex("/api/v1/accounts/([A-Za-z0-9-]+)/statement").matchEntire(path)
@@ -86,7 +98,7 @@ class LocalApi(private val billing: BillingService, port: Int = 8080) : AutoClos
             }
         } catch (error: AppException) {
             val status = when (error.code) {
-                "INVALID_PERIOD" -> 400
+                "INVALID_PERIOD", "CONNECTION_REQUIRED" -> 400
                 "NOT_FOUND" -> 404
                 "REAL_DATA_DISABLED" -> 403
                 "BILL_LINK_UNAVAILABLE", "ITEM_NOT_READY", "CONSENT_EXPIRED", "CURRENCY_MISMATCH" -> 409

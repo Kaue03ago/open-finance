@@ -6,6 +6,7 @@ Na raiz, pelo Git Bash:
 
 ```bash
 ./backend/gradlew -p backend build
+npm run test --prefix frontend
 npm run build --prefix frontend
 ```
 
@@ -32,3 +33,5 @@ Para demais erros, consulte [rotas e códigos HTTP](../api/rotas.md).
 backend/build e frontend/dist são resultados gerados. node_modules, caches Gradle, arquivos de IDE e .env não devem ser versionados. Caches e build antigos podem continuar na raiz após a reorganização; não são serviços adicionais.
 
 Mantenha package-lock.json versionado e use npm ci para instalação reproduzível. Atualize documentação junto das mudanças de comportamento. Evite registrar dados financeiros reais em fixtures.
+
+Os testes de conexões verificam escopo de contas/faturas, isolamento de falhas e exportação. Os testes React simulam respostas lentas e falhas para conferir a troca de bancos sem dados antigos. Não consultam os bancos reais.

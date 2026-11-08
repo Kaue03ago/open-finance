@@ -54,4 +54,4 @@ Abra http://127.0.0.1:5173. Se estiver dentro de frontend, use npm run dev. Mant
 ./backend/gradlew -p backend serve --args='--demo'
 ```
 
-O modo demo do servidor usa cartões fictícios, sem ler a configuração real nem chamar a Pluggy. Essa fixture não possui conta bancária para o extrato. Não inicie demo e servidor real na mesma porta. A CLI offline antiga pode ser executada com ./backend/gradlew -p backend -q demo, mas não inicia uma API.
+O modo demo do servidor usa cartões fictícios, sem ler a configuração real nem chamar a Pluggy. A demonstração disponibiliza dois bancos fictícios, cada um com cartão e conta bancária. Para o extrato, use o período de 01/11/2026 a 30/11/2026. Não inicie demo e servidor real na mesma porta. A CLI offline antiga pode ser executada com ./backend/gradlew -p backend -q demo, mas não inicia uma API.
