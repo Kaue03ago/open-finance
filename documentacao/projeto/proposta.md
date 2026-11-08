@@ -14,6 +14,6 @@ O MVP funciona localmente, sob demanda, com baixo custo de infraestrutura. Um ú
 
 ## Limites
 
-Há um único item configurado por execução. Não há cadastro de bancos pela interface, investimentos, autenticação de usuários ou movimentação financeira. A atualização no frontend consulta os dados existentes no provedor; não solicita nova sincronização bancária.
+Podem ser configuradas várias conexões locais, com seleção de um banco por vez no frontend. Não há cadastro de bancos pela interface, investimentos, autenticação de usuários ou movimentação financeira. A atualização no frontend consulta os dados existentes no provedor; não solicita nova sincronização bancária.
 
 Os dados não são garantia de cobertura histórica integral. Saldo da conta, total de fatura, soma exportada e fluxo líquido do período são conceitos distintos. Confira os avisos retornados antes de utilizar a informação no balanço.

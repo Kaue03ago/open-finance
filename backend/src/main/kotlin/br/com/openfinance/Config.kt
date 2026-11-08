@@ -9,7 +9,7 @@ class Config(val clientId: String, val clientSecret: String, val itemId: String,
     override fun toString(): String = "Config([REDACTED])"
 
     companion object {
-        fun load(environment: Map<String, String> = System.getenv(), file: Path = Path.of(".env")): Config {
+        fun load(environment: Map<String, String> = System.getenv(), file: Path = Path.of(".env"), itemIdOverride: String? = null): Config {
             val values = if (file.exists()) {
                 try {
                     parseEnv(Files.readString(file))
@@ -21,7 +21,7 @@ class Config(val clientId: String, val clientSecret: String, val itemId: String,
             } else {
                 emptyMap()
             }
-            return from(values + environment)
+            return from((values + environment).let { if (itemIdOverride == null) it else it + ("PLUGGY_ITEM_ID" to itemIdOverride) })
         }
 
         fun from(values: Map<String, String>): Config {

@@ -1,5 +1,9 @@
 # Uso da interface
 
+## Escolher banco
+
+Selecione Banco na barra lateral. As opções vêm da configuração local. Ao trocar de banco, as seleções anteriores são descartadas. A configuração é explicada no [guia de múltiplos bancos](multiplos-bancos.md).
+
 ## Faturas
 
 Selecione Faturas do cartão, escolha o cartão e o vencimento. Confira total informado, total exportável, diferença e avisos. A tabela principal corresponde aos lançamentos exportáveis. A seção de conferência completa inclui pagamentos e outros lançamentos vinculados.

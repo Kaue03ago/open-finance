@@ -11,7 +11,7 @@ O arquivo privado .env permanece na raiz OpenFinance e está ignorado pelo Git. 
 
 As variáveis do ambiente prevalecem sobre o arquivo. Após alterar a configuração, reinicie o backend. Não sobrescreva um arquivo preenchido ao copiar o exemplo.
 
-O item precisa estar acessível às credenciais da aplicação. Cada conexão possui seu próprio identificador; múltiplas conexões simultâneas na configuração ainda são planejamento. O frontend atual seleciona contas/cartões da conexão configurada, sem trocar o itemId.
+Cada item deve estar acessível às mesmas credenciais da aplicação. Cadastre as conexões em connections.local.json e selecione o banco na interface. Veja o [guia de múltiplos bancos](multiplos-bancos.md).
 
 O backend acessa a Pluggy pela rede para consultas reais. Execução local não significa que o provedor deixa de participar. Valide dados reais localmente e compartilhe apenas erros sanitizados quando precisar de ajuda. A restrição do usuário de não permitir acesso do assistente ao .env continua válida.
 

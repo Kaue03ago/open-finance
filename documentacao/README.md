@@ -14,6 +14,7 @@ Documentação central do projeto. Os caminhos e comandos dos guias consideram a
 - [Arquitetura geral](arquitetura/visao-geral.md)
 - [Backend Kotlin](arquitetura/backend.md)
 - [Frontend React](arquitetura/frontend.md)
+- [Configurar e selecionar vários bancos](guias/multiplos-bancos.md)
 - [Configuração e privacidade](guias/configuracao.md)
 - [Testes e resolução de problemas](guias/desenvolvimento.md)
 - [Integração Pluggy e decisões registradas](integracoes/pluggy.md)

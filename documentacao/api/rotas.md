@@ -6,6 +6,14 @@ Inicie pelo IntelliJ executando a função `main` de `api/Server.kt` (`ServerKt`
 
 Todas as rotas usam **GET**, sem corpo de requisição. Podem ser abertas no navegador ou chamadas pelo Postman/curl. Não envie credenciais Pluggy nas URLs: o backend faz a autenticação no provedor. O servidor local não possui autenticação de usuários e deve permanecer restrito à máquina local.
 
+## Seleção de conexão
+
+`GET /api/v1/connections` lista os bancos cadastrados (id e name). Para consultar um banco, use `/api/v1/connections/{connectionId}` no lugar de `/api/v1` nas rotas de contas, cartões e faturas abaixo. Os parâmetros e respostas são os mesmos. `/health` permanece independente.
+
+As URLs sem connectionId nos exemplos legados funcionam somente com uma conexão. Com múltiplas conexões, retornam `400 CONNECTION_REQUIRED`. Na demonstração existem duas: demo-1 e demo-2. Por exemplo: `/api/v1/connections/demo-1/cards`.
+
+Veja [configuração de múltiplos bancos](../guias/multiplos-bancos.md).
+
 ## Lista completa
 
 | Método | Caminho | Retorno |
@@ -43,7 +51,7 @@ http://127.0.0.1:8080/api/v1/cards
 
 Retorna um array com `id`, `name`, `currency` e `balance`. Copie o `id` do cartão desejado para o próximo passo. Uma lista vazia significa que não foram encontrados cartões no item consultado.
 
-O saldo do cartão não deve ser confundido com o total de uma fatura específica. Atualmente o backend consulta somente o item configurado; não agrega automaticamente todos os bancos.
+O saldo do cartão não deve ser confundido com o total de uma fatura específica. O backend consulta a conexão selecionada; ainda não agrega bancos em uma única visão.
 
 ## 3. Listar faturas do cartão
 
@@ -117,12 +125,12 @@ Com o servidor iniciado em modo `--demo`, execute em outro terminal:
 
 ```bash
 curl --fail http://127.0.0.1:8080/health
-curl --fail http://127.0.0.1:8080/api/v1/cards
-curl --fail http://127.0.0.1:8080/api/v1/cards/00000000-0000-4000-8000-000000000011/bills
-curl --fail http://127.0.0.1:8080/api/v1/bills/00000000-0000-4000-8000-000000000012
-curl --fail http://127.0.0.1:8080/api/v1/bills/00000000-0000-4000-8000-000000000012/transactions
+curl --fail http://127.0.0.1:8080/api/v1/connections/demo-1/cards
+curl --fail http://127.0.0.1:8080/api/v1/connections/demo-1/cards/00000000-0000-4000-8000-000000000011/bills
+curl --fail http://127.0.0.1:8080/api/v1/connections/demo-1/bills/00000000-0000-4000-8000-000000000012
+curl --fail http://127.0.0.1:8080/api/v1/connections/demo-1/bills/00000000-0000-4000-8000-000000000012/transactions
 mkdir -p output
-curl --fail --output output/fatura-demo.xlsx 'http://127.0.0.1:8080/api/v1/bills/00000000-0000-4000-8000-000000000012/export?format=xlsx'
+curl --fail --output output/fatura-demo.xlsx 'http://127.0.0.1:8080/api/v1/connections/demo-1/bills/00000000-0000-4000-8000-000000000012/export?format=xlsx'
 ```
 
 Para dados reais, use os IDs obtidos nas consultas locais. Não compartilhe credenciais ou respostas financeiras completas. Os IDs acima funcionam apenas na demonstração.
