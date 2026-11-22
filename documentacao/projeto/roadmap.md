@@ -2,7 +2,7 @@
 
 Este documento registra planejamento; os itens abaixo não estão implementados.
 
-1. Evoluir a seleção atual de um banco por vez para seleção múltipla e visão consolidada.
+1. Avaliar melhorias de categorização dos lançamentos; a exportação XLSX dos extratos individual e consolidado já está disponível. O extrato com seleção múltipla e a listagem conjunta de cartões já foram implementados.
 2. Avaliar cadastro e edição de conexões pela interface. A configuração local e a seleção individual já estão implementadas.
 3. Servir o frontend compilado pelo Kotlin, permitindo iniciar um único servidor.
 4. Avaliar posições e movimentações de investimentos conforme a cobertura dos conectores.

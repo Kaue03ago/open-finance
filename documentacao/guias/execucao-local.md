@@ -55,3 +55,9 @@ Abra http://127.0.0.1:5173. Se estiver dentro de frontend, use npm run dev. Mant
 ```
 
 O modo demo do servidor usa cartões fictícios, sem ler a configuração real nem chamar a Pluggy. A demonstração disponibiliza dois bancos fictícios, cada um com cartão e conta bancária. Para o extrato, use o período de 01/11/2026 a 30/11/2026. Não inicie demo e servidor real na mesma porta. A CLI offline antiga pode ser executada com ./backend/gradlew -p backend -q demo, mas não inicia uma API.
+
+## IntelliJ: manter frontend e backend na mesma janela
+
+Abra a pasta OpenFinance por File → Open. No painel de arquivos, clique com o botão direito em backend/build.gradle.kts e escolha Link Gradle Project. Assim, toda a árvore do repositório fica visível, enquanto o Gradle usa somente backend.
+
+Se houver um vínculo antigo com a raiz, use Unlink Gradle Project para esse vínculo e vincule backend/build.gradle.kts. Não execute gradle init na raiz. Open as Project no arquivo Gradle abre apenas a pasta backend como projeto; prefira vincular o Gradle mantendo OpenFinance aberto.

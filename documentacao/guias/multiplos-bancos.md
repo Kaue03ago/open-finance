@@ -1,6 +1,6 @@
 # Selecionar bancos
 
-Esta versão permite cadastrar várias conexões locais e escolher um banco por vez na interface. É para uso pessoal: não há usuários ou isolamento entre pessoas. Quem acessa a instância pode consultar as conexões cadastradas.
+Esta versão permite cadastrar várias conexões locais. Faturas e extrato individual usam um banco por vez; as áreas Extrato consolidado e Todos os cartões permitem escolher um, vários ou todos. É para uso pessoal: não há usuários ou isolamento entre pessoas. Quem acessa a instância pode consultar as conexões cadastradas.
 
 ## Configurar uma vez
 
@@ -25,7 +25,7 @@ Reinicie o backend após editar a lista. Alternar entre os bancos cadastrados no
 
 ## Interface
 
-Escolha Banco na barra lateral. A tela descarta contas, cartões, faturas e relatórios anteriores, cancela consultas em andamento e carrega a seleção nova. O download usa a conexão da fatura e, durante sua geração, o seletor de banco fica desabilitado. Uma conexão indisponível não impede escolher outra.
+Escolha Banco nos filtros de Faturas do cartão ou Extrato da conta. A troca mantém a seção aberta. No extrato, uma única conta aparece como identificação; com várias contas, é exibido um seletor. A tela descarta contas, cartões, faturas e relatórios anteriores, cancela consultas em andamento e carrega a seleção nova. O download usa a conexão da fatura e, durante sua geração, o seletor de banco fica desabilitado. Uma conexão indisponível não impede escolher outra.
 
 ## Rotas
 
@@ -51,3 +51,7 @@ npm run dev --prefix frontend
 ```
 
 Execute em terminais separados. Escolha Banco 1 ou Banco 2 na interface. O modo demo não lê .env nem connections.local.json e não acessa a Pluggy. Cada banco tem cartão, fatura e conta fictícios; o extrato tem lançamentos em novembro de 2026. Os IDs internos são demo-1 e demo-2.
+
+Para seleção simultânea, consulte o [contrato do extrato consolidado](../api/extrato-consolidado.md) e o [guia de uso](uso.md#extrato-consolidado).
+
+Em **Todos os cartões**, selecione os bancos e clique em **Consultar cartões**. Cada linha identifica o banco e o cartão. **Ver faturas** abre o fluxo individual com aquele banco e cartão selecionados; escolha o vencimento e use **Baixar Excel**. Para voltar à lista conjunta, clique novamente em **Todos os cartões** e consulte os bancos desejados. Veja o [contrato da listagem](../api/cartoes-unificados.md).

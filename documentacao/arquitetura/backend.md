@@ -5,6 +5,8 @@ Local: `backend/`. Build: Gradle Kotlin DSL; runtime: Java 21.
 | Arquivo ou diretório em src/main/kotlin/br/com/openfinance | Responsabilidade |
 | --- | --- |
 | api/Server.kt | Servidor HTTP local, rotas, respostas e erros. Ponto de entrada da API: ServerKt. |
+| api/ConnectionRegistry.kt | Configuração local, resolução da conexão e fixtures multi-banco. |
+| api/ConsolidatedStatement.kt | Validação da seleção, consultas por banco, isolamento de falhas e resumos por moeda. |
 | api/BillingService.kt | Validação do item, contas/cartões, paginação e relatórios de faturas/extrato. |
 | api/AccountStatement.kt | Período, entradas, saídas, pendências e resumos do extrato. |
 | api/ExcelExport.kt | Arquivo XLSX com Apache POI. |
@@ -26,3 +28,7 @@ O extrato percorre transações disponíveis e filtra localmente o intervalo inc
 ## HTTP
 
 Escuta em 127.0.0.1:8080. Há proteção de Host/origem e respostas no-store. Sem autenticação de usuários, o serviço destina-se ao uso local. A referência completa está em [rotas](../api/rotas.md).
+
+### Cartões unificados
+
+`UnifiedCards` valida a seleção, resolve os IDs antes das consultas e chama `BillingService.cards()` sequencialmente por banco. Retorna cartões com `connectionId` e `connectionName`, status por banco e resultado completo/parcial/falha. Reutiliza a validação de escopo existente; não consulta nem soma faturas nessa listagem. Consulte o [contrato](../api/cartoes-unificados.md).

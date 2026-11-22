@@ -8,7 +8,7 @@ Todas as rotas usam **GET**, sem corpo de requisição. Podem ser abertas no nav
 
 ## Seleção de conexão
 
-`GET /api/v1/connections` lista os bancos cadastrados (id e name). Para consultar um banco, use `/api/v1/connections/{connectionId}` no lugar de `/api/v1` nas rotas de contas, cartões e faturas abaixo. Os parâmetros e respostas são os mesmos. `/health` permanece independente.
+`GET /api/v1/connections` lista os bancos cadastrados (id e name). As rotas de contas, cartões e faturas abaixo já incluem o prefixo `/api/v1/connections/{connectionId}`. Substitua connectionId pelo identificador interno retornado na listagem. Os parâmetros e respostas são os mesmos. `/health` permanece independente.
 
 As URLs sem connectionId nos exemplos legados funcionam somente com uma conexão. Com múltiplas conexões, retornam `400 CONNECTION_REQUIRED`. Na demonstração existem duas: demo-1 e demo-2. Por exemplo: `/api/v1/connections/demo-1/cards`.
 
@@ -18,14 +18,21 @@ Veja [configuração de múltiplos bancos](../guias/multiplos-bancos.md).
 
 | Método | Caminho | Retorno |
 | --- | --- | --- |
-| GET | `/api/v1/accounts` | Contas bancárias do item configurado. |
-| GET | `/api/v1/accounts/{accountId}/statement?dateFrom=2026-10-01&dateTo=2026-10-31` | Extrato por período. |
+| GET | `/api/v1/connections/{connectionId}/accounts/{accountId}/statement/export?dateFrom=2026-11-01&dateTo=2026-11-30` | Excel do extrato individual. |
+| GET | `/api/v1/statements/export?connectionIds=banco-a,banco-b&dateFrom=2026-11-01&dateTo=2026-11-30` | Excel do extrato consolidado. |
+| GET | `/api/v1/connections/{connectionId}/accounts` | Contas bancárias do item configurado. |
+| GET | `/api/v1/connections/{connectionId}/accounts/{accountId}/statement?dateFrom=2026-10-01&dateTo=2026-10-31` | Extrato por período. |
+| GET | `/api/v1/connections` | Lista pública de conexões cadastradas (id e name). |
+| GET | `/api/v1/statements?connectionIds=banco-a,banco-b&dateFrom=2026-11-01&dateTo=2026-11-30` | Extrato consolidado de todas as contas dos bancos selecionados. |
+| GET | `/api/v1/cards/unified?connectionIds=banco-a,banco-b` | Cartões dos bancos selecionados, com origem e status por banco. Veja [contrato](cartoes-unificados.md). |
 | GET | `/health` | Estado do servidor local. |
-| GET | `/api/v1/cards` | Lista de cartões do item configurado. |
-| GET | `/api/v1/cards/{cardId}/bills` | Lista de faturas do cartão. |
-| GET | `/api/v1/bills/{billId}` | Relatório da fatura com lançamentos e totais. |
-| GET | `/api/v1/bills/{billId}/transactions` | Mesmo relatório da rota anterior. |
-| GET | `/api/v1/bills/{billId}/export?format=xlsx` | Download da planilha Excel. |
+| GET | `/api/v1/connections/{connectionId}/cards` | Lista de cartões do item configurado. |
+| GET | `/api/v1/connections/{connectionId}/cards/{cardId}/open-bill/export?dateFrom=2026-10-31&dateTo=2026-11-30` | Excel da prévia no período (XLSX). |
+| GET | `/api/v1/connections/{connectionId}/cards/{cardId}/open-bill` | Prévia dos lançamentos pendentes sem vínculo de fatura. Veja [limitações](fatura-aberta.md). |
+| GET | `/api/v1/connections/{connectionId}/cards/{cardId}/bills` | Lista de faturas do cartão. |
+| GET | `/api/v1/connections/{connectionId}/bills/{billId}` | Relatório da fatura com lançamentos e totais. |
+| GET | `/api/v1/connections/{connectionId}/bills/{billId}/transactions` | Mesmo relatório da rota anterior. |
+| GET | `/api/v1/connections/{connectionId}/bills/{billId}/export?format=xlsx` | Download da planilha Excel. |
 
 Não existem rotas de criação, edição, exclusão, conexão bancária ou listagem de investimentos nesta versão. A raiz `/` retorna `404 NOT_FOUND`; não há página visual.
 
@@ -46,19 +53,19 @@ Esse resultado não testa credenciais, acesso à Pluggy nem conexão bancária.
 ## 2. Listar cartões
 
 ```text
-http://127.0.0.1:8080/api/v1/cards
+http://127.0.0.1:8080/api/v1/connections/{connectionId}/cards
 ```
 
 Retorna um array com `id`, `name`, `currency` e `balance`. Copie o `id` do cartão desejado para o próximo passo. Uma lista vazia significa que não foram encontrados cartões no item consultado.
 
-O saldo do cartão não deve ser confundido com o total de uma fatura específica. O backend consulta a conexão selecionada; ainda não agrega bancos em uma única visão.
+O saldo do cartão não deve ser confundido com o total de uma fatura específica. As rotas individuais consultam a conexão selecionada. A rota /api/v1/statements oferece o extrato consolidado, sem consolidar faturas.
 
 ## 3. Listar faturas do cartão
 
 Substitua `CARD_ID` pelo `id` retornado na lista de cartões:
 
 ```text
-http://127.0.0.1:8080/api/v1/cards/CARD_ID/bills
+http://127.0.0.1:8080/api/v1/connections/{connectionId}/cards/CARD_ID/bills
 ```
 
 Retorna um array com `id`, `cardId`, `dueDate`, `totalAmount`, `currency` e, quando disponível, `closingDate`.
@@ -70,8 +77,8 @@ Selecione a fatura pelo vencimento e copie seu **`id`**, não o `cardId`. Não p
 As duas URLs abaixo retornam o mesmo objeto completo, e não somente um array de transações:
 
 ```text
-http://127.0.0.1:8080/api/v1/bills/BILL_ID
-http://127.0.0.1:8080/api/v1/bills/BILL_ID/transactions
+http://127.0.0.1:8080/api/v1/connections/{connectionId}/bills/BILL_ID
+http://127.0.0.1:8080/api/v1/connections/{connectionId}/bills/BILL_ID/transactions
 ```
 
 | Campo | Significado |
@@ -98,7 +105,7 @@ Os lançamentos são vinculados por identificador de fatura, não pelo mês da c
 ## 5. Baixar a planilha
 
 ```text
-http://127.0.0.1:8080/api/v1/bills/BILL_ID/export?format=xlsx
+http://127.0.0.1:8080/api/v1/connections/{connectionId}/bills/BILL_ID/export?format=xlsx
 ```
 
 O navegador baixa `fatura-BILL_ID.xlsx`. O parâmetro `format=xlsx` é opcional: `/export` também gera XLSX. Outros formatos não são aceitos.
@@ -145,6 +152,8 @@ Erros retornam JSON no formato:
 
 | HTTP | Código | Interpretação |
 | --- | --- | --- |
+| 400 | `CONNECTION_REQUIRED` | Rota individual sem conexão em instância com vários bancos. |
+| 400 | `INVALID_PERIOD` | Datas inválidas, ausentes ou invertidas. |
 | 400 | `INVALID_QUERY` | Parâmetros não suportados; somente a exportação aceita `format=xlsx`. |
 | 403 | `REAL_DATA_DISABLED` | A configuração não habilitou leitura de item real. |
 | 403 | `LOCAL_ONLY`, `ORIGIN_DENIED` | Host ou origem bloqueados pela proteção local. |
@@ -163,10 +172,10 @@ O extrato aceita dateFrom e dateTo; as demais consultas não aceitam filtros de 
 
 ## Extrato da conta bancária por período
 
-Liste as contas em `http://127.0.0.1:8080/api/v1/accounts`. Use o `id` da conta, não o identificador do cartão ou da fatura:
+Liste as contas em `http://127.0.0.1:8080/api/v1/connections/{connectionId}/accounts`. Use o `id` da conta, não o identificador do cartão ou da fatura:
 
 ```text
-http://127.0.0.1:8080/api/v1/accounts/ACCOUNT_ID/statement?dateFrom=2026-10-01&dateTo=2026-10-31
+http://127.0.0.1:8080/api/v1/connections/{connectionId}/accounts/ACCOUNT_ID/statement?dateFrom=2026-10-01&dateTo=2026-10-31
 ```
 
 Datas obrigatórias em YYYY-MM-DD, incluindo ambos os extremos. Para um único dia, repita a data. Datas inválidas, período invertido, parâmetros extras ou repetidos retornam `400 INVALID_PERIOD`.
@@ -178,3 +187,13 @@ Valores de entrada e saída são positivos; netFlow = entradas menos saídas. Va
 A data é o dia informado no timestamp do provedor, sem converter o fuso. A aplicação percorre os cursores disponíveis e filtra o período localmente; não força sincronização, não assegura cobertura histórica integral e não retorna resultado parcial em falhas de paginação. Movimentos duplicados ou de outra conta invalidam a resposta. Essa estratégia pode consultar mais dados que o período pedido.
 
 O balance retornado em account é o saldo informado atualmente pelo provedor, não saldo inicial ou final do período. Transferências, aplicações, resgates e pagamentos de cartão permanecem como movimentações; não representam necessariamente receitas/despesas. Esta rota retorna JSON, sem exportação Excel de extrato nesta etapa.
+
+## Extrato consolidado
+
+A rota `GET /api/v1/statements` aceita `connectionIds` separados por vírgula, `dateFrom` e `dateTo`. Retorna totais por moeda, situação de cada banco e lançamentos com origem. Consulte o [contrato e exemplos completos](extrato-consolidado.md). As rotas individuais continuam disponíveis.
+
+### Excel dos extratos
+
+As rotas de extrato com `/export` retornam XLSX e aceitam os mesmos filtros obrigatórios das consultas JSON. Colunas: Item, Descrição, Data, Valor e Cor. Somente entradas e saídas confirmadas, em ordem de data; saídas negativas. A descrição identifica a conta e, no consolidado, o banco e o ID da conta. Pendentes e não classificados ficam fora; pagamentos de cartão e transferências permanecem. Sem compensação entre contas próprias.
+
+Consolidado incompleto retorna `409 INCOMPLETE_STATEMENT`, sem arquivo. Contas fora de BRL retornam `422 UNSUPPORTED_CURRENCY`; valor confirmado sem conversão retorna `409 CURRENCY_MISMATCH`. Limite de 100 mil linhas. Extrato vazio válido gera somente cabeçalhos. O comentário em Valor registra período, instante da consulta e avisos.

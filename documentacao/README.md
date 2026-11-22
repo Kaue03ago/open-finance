@@ -12,6 +12,9 @@ Documentação central do projeto. Os caminhos e comandos dos guias consideram a
 ## Referências
 
 - [Arquitetura geral](arquitetura/visao-geral.md)
+- [Fatura em aberto: prévia e limitações](api/fatura-aberta.md)
+- [Cartões unificados: contrato e exemplos](api/cartoes-unificados.md)
+- [Extrato consolidado: contrato e exemplos](api/extrato-consolidado.md)
 - [Backend Kotlin](arquitetura/backend.md)
 - [Frontend React](arquitetura/frontend.md)
 - [Configurar e selecionar vários bancos](guias/multiplos-bancos.md)
