@@ -15,7 +15,7 @@ import kotlinx.serialization.json.put
 internal val outputJson = Json { prettyPrint = true; encodeDefaults = true }
 
 fun main(args: Array<String>) {
-    // JSON com acentos também quando stdout/stderr são redirecionados no Windows.
+    // JSON com acentos também quando stdout/stderr são redirecionados no Windows..
     val stdout = PrintStream(System.out, true, Charsets.UTF_8)
     val stderr = PrintStream(System.err, true, Charsets.UTF_8)
     exitProcess(runCli(args, stdout = stdout, stderr = stderr))
