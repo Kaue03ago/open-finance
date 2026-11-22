@@ -126,10 +126,45 @@ class BillingService(private val config: Config, private val client: PluggyClien
         val selected = all.filter { metadata(it)["billId"].optionalString() == billId }
         if (selected.isEmpty() && (bill["totalAmount"].decimal().signum() != 0 || unlinked > 0))
             throw AppException("BILL_LINK_UNAVAILABLE", "A Pluggy não retornou transações vinculadas a esta fatura. Não é seguro montar a fatura apenas pela data.")
-        val lines = selected.map { tx ->
+        return BillReport(card, bill, billLines(selected, card, bill["currency"].stringValue()), unlinked, now())
+    }
+
+    fun openBill(cardId: String, requestedPeriod: StatementPeriod? = null): JsonObject {
+        val card = cards().find { it["id"].stringValue() == cardId } ?: notFound()
+        val today = now().atZone(java.time.ZoneId.of("America/Sao_Paulo")).toLocalDate()
+        val closing = if (requestedPeriod == null) billsFor(card).mapNotNull { it["closingDate"].optionalString()?.let(::date) }
+            .filter { !it.isAfter(today) && !it.plusMonths(1).isBefore(today) }.maxOrNull() else null
+        val period = requestedPeriod ?: if (closing != null) StatementPeriod(closing.plusDays(1), closing.plusMonths(1))
+            else StatementPeriod(today.withDayOfMonth(1).minusDays(1), today.withDayOfMonth(today.lengthOfMonth()))
+        val periodSource = if (requestedPeriod != null) "USER" else if (closing != null) "PREVIOUS_CLOSING_ESTIMATE" else "CALENDAR_ESTIMATE"
+        val all = transactions(cardId)
+        val pending = all.filter { metadata(it)["billId"].optionalString() == null && it["status"].optionalString() == "PENDING" }
+        val selected = pending.filter { date(it["date"].stringValue()) in period.from..period.to }
+        val lines = billLines(selected, card, card["currency"].stringValue())
+        val spending = lines.filter { !it.isBillPayment }
+        return buildJsonObject {
+            put("card", card); put("bill", JsonNull); put("isOpenPreview", true)
+            put("currency", card.getValue("currency")); put("fetchedAt", now().toString())
+            put("period", buildJsonObject { put("dateFrom", period.from.toString()); put("dateTo", period.to.toString()); put("source", periodSource) })
+            put("excludedOutsidePeriodCount", pending.size - selected.size)
+            put("transactions", JsonArray(lines.map { it.json() }))
+            put("previewTransactions", JsonArray(spending.map { it.json() }))
+            put("previewTotal", sumAmounts(spending))
+            put("excludedPaymentCount", lines.count { it.isBillPayment })
+            put("unclassifiedTransactionCount", all.count { metadata(it)["billId"].optionalString() == null && it["status"].optionalString() != "PENDING" })
+            put("warnings", buildJsonArray {
+                add("Filtro inclusivo pela data do lançamento. O período sugerido é estimado; ajuste ao fechamento real do cartão. Não confirma o vínculo das compras com a fatura.")
+                add("Prévia: lançamentos PENDING sem billId disponibilizados pelo provedor. Não há confirmação de vínculo com um único vencimento.")
+                add("Compras e parcelas podem estar ausentes até o fechamento ou vencimento. O subtotal não é o total oficial da fatura e não usa o saldo do cartão.")
+                add("A consulta não força atualização bancária. A planilha exportada é uma prévia, não uma fatura confirmada.")
+                if (lines.any { it.amount == null }) add("Há valores sem conversão disponível; o subtotal afetado fica indisponível.")
+            })
+        }
+    }
+
+    private fun billLines(selected: List<JsonObject>, card: JsonObject, billCurrency: String): List<BillLine> = selected.map { tx ->
             val meta = metadata(tx)
             val currency = tx["currencyCode"].stringValue()
-            val billCurrency = bill["currency"].stringValue()
             val converted = if (currency == billCurrency) tx["amount"].decimal()
                 else if (card["currency"].stringValue() == billCurrency)
                     tx["amountInAccountCurrency"]?.takeUnless { it == JsonNull }?.decimal()
@@ -144,8 +179,6 @@ class BillingService(private val config: Config, private val client: PluggyClien
                 billCurrency, tx["status"].optionalString() ?: "UNKNOWN",
                 tx["operationType"].optionalString(), identifyBillPayment(tx), tx["amount"].decimal(), currency)
         }.sortedWith(compareBy({ it.date }, { it.id }))
-        return BillReport(card, bill, lines, unlinked, now())
-    }
 
     private fun pages(path: String): List<JsonObject> {
         val rows = mutableListOf<JsonObject>()

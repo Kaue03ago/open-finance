@@ -10,10 +10,11 @@ O MVP funciona localmente, sob demanda, com baixo custo de infraestrutura. Um ú
 - Lançamentos por fatura, totais, diferenças e avisos.
 - Exportação XLSX com Item, Descrição, Data, Valor e Cor.
 - Extrato de contas bancárias por intervalo inclusivo, com entradas, saídas e resumo diário.
+- Extrato consolidado por período, com totais por moeda, origem dos lançamentos e falhas parciais.
 - Interface web escura com seletores, filtros e download.
 
 ## Limites
 
-Podem ser configuradas várias conexões locais, com seleção de um banco por vez no frontend. Não há cadastro de bancos pela interface, investimentos, autenticação de usuários ou movimentação financeira. A atualização no frontend consulta os dados existentes no provedor; não solicita nova sincronização bancária.
+Podem ser configuradas várias conexões locais, com seleção individual e extrato consolidado de um, vários ou todos os bancos no frontend. Não há cadastro de bancos pela interface, investimentos, autenticação de usuários ou movimentação financeira. A atualização no frontend consulta os dados existentes no provedor; não solicita nova sincronização bancária.
 
 Os dados não são garantia de cobertura histórica integral. Saldo da conta, total de fatura, soma exportada e fluxo líquido do período são conceitos distintos. Confira os avisos retornados antes de utilizar a informação no balanço.

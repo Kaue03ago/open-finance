@@ -54,6 +54,14 @@ class LocalApi(private val connections: ConnectionRegistry, port: Int = 8080) : 
                 error(exchange, 405, "METHOD_NOT_ALLOWED", "Esta API oferece somente consultas GET."); return
             }
             val requestedPath = exchange.requestURI.path
+            if (requestedPath == "/api/v1/cards/unified") {
+                json(exchange, UnifiedCards(connections).report(exchange.requestURI.rawQuery)); return
+            }
+            if (requestedPath in setOf("/api/v1/statements", "/api/v1/statements/export")) {
+                val query = ConsolidatedQuery.parse(exchange.requestURI.rawQuery)
+                val report = ConsolidatedStatement(connections).report(query)
+                if (requestedPath.endsWith("/export")) statementExcel(exchange, report) else json(exchange, report); return
+            }
             if (requestedPath == "/api/v1/connections") {
                 if (exchange.requestURI.rawQuery != null) {
                     error(exchange, 400, "INVALID_QUERY", "A listagem de conexões não aceita parâmetros."); return
@@ -66,19 +74,34 @@ class LocalApi(private val connections: ConnectionRegistry, port: Int = 8080) : 
             val scoped = Regex("/api/v1/connections/([a-zA-Z0-9-]+)(/.*)").matchEntire(requestedPath)
             val path = if (scoped == null) requestedPath else "/api/v1" + scoped.groupValues[2]
             val billing by lazy { connections.service(scoped?.groupValues?.get(1)) }
+            val openBill = Regex("/api/v1/cards/([A-Za-z0-9-]+)/open-bill(/export)?").matchEntire(path)
             val cardsBills = Regex("/api/v1/cards/([A-Za-z0-9-]+)/bills").matchEntire(path)
             val billRoute = Regex("/api/v1/bills/([A-Za-z0-9-]+)(?:/(transactions|export))?").matchEntire(path)
-            val statementRoute = Regex("/api/v1/accounts/([A-Za-z0-9-]+)/statement").matchEntire(path)
+            val statementRoute = Regex("/api/v1/accounts/([A-Za-z0-9-]+)/statement(/export)?").matchEntire(path)
             val exporting = billRoute?.groupValues?.get(2) == "export"
             val query = exchange.requestURI.rawQuery
-            if (statementRoute == null && query != null && !(exporting && query == "format=xlsx")) {
+            if (statementRoute == null && openBill == null && query != null && !(exporting && query == "format=xlsx")) {
                 error(exchange, 400, "INVALID_QUERY", "Esta rota não aceita esses parâmetros. Para exportar use format=xlsx."); return
             }
             when {
                 path == "/health" -> json(exchange, buildJsonObject { put("status", "UP") })
                 path == "/api/v1/accounts" -> json(exchange, JsonArray(billing.accounts()))
-                statementRoute != null -> json(exchange, billing.statement(statementRoute.groupValues[1], StatementPeriod.parse(query)))
+                statementRoute != null -> {
+                    val report = billing.statement(statementRoute.groupValues[1], StatementPeriod.parse(query))
+                    if (statementRoute.groupValues[2].isNotEmpty()) statementExcel(exchange, report) else json(exchange, report)
+                }
                 path == "/api/v1/cards" -> json(exchange, JsonArray(billing.cards()))
+                openBill != null -> {
+                    val report = billing.openBill(openBill.groupValues[1], query?.let { StatementPeriod.parse(it) })
+                    if (openBill.groupValues[2].isEmpty()) json(exchange, report) else {
+                        val bytes = ExcelExport.createPreview(report)
+                        val period = report.getValue("period").jsonObject
+                        val from = period.getValue("dateFrom").jsonPrimitive.content
+                        val to = period.getValue("dateTo").jsonPrimitive.content
+                        exchange.responseHeaders.set("Content-Disposition", "attachment; filename=\"previa-${openBill.groupValues[1]}-$from-$to.xlsx\"")
+                        send(exchange, 200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes)
+                    }
+                }
                 cardsBills != null -> json(exchange, JsonArray(billing.bills(cardsBills.groupValues[1])))
                 billRoute != null -> {
                     val report = billing.report(billRoute.groupValues[1])
@@ -98,10 +121,10 @@ class LocalApi(private val connections: ConnectionRegistry, port: Int = 8080) : 
             }
         } catch (error: AppException) {
             val status = when (error.code) {
-                "INVALID_PERIOD", "CONNECTION_REQUIRED" -> 400
+                "INVALID_PERIOD", "INVALID_QUERY", "CONNECTION_REQUIRED" -> 400
                 "NOT_FOUND" -> 404
                 "REAL_DATA_DISABLED" -> 403
-                "BILL_LINK_UNAVAILABLE", "ITEM_NOT_READY", "CONSENT_EXPIRED", "CURRENCY_MISMATCH" -> 409
+                "INCOMPLETE_STATEMENT", "BILL_LINK_UNAVAILABLE", "ITEM_NOT_READY", "CONSENT_EXPIRED", "CURRENCY_MISMATCH" -> 409
                 "UNSUPPORTED_CURRENCY", "EXPORT_LIMIT" -> 422
                 else -> 502
             }
@@ -109,6 +132,15 @@ class LocalApi(private val connections: ConnectionRegistry, port: Int = 8080) : 
         } catch (_: Exception) {
             error(exchange, 500, "INTERNAL_ERROR", "Não foi possível concluir a consulta.")
         } finally { exchange.close() }
+    }
+
+    private fun statementExcel(exchange: HttpExchange, report: JsonObject) {
+        val bytes = ExcelExport.createStatement(report)
+        val period = report.getValue("period").jsonObject
+        val from = period.getValue("dateFrom").jsonPrimitive.content
+        val to = period.getValue("dateTo").jsonPrimitive.content
+        exchange.responseHeaders.set("Content-Disposition", "attachment; filename=\"extrato-$from-$to.xlsx\"")
+        send(exchange, 200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes)
     }
 
     private fun json(exchange: HttpExchange, value: JsonElement) = send(exchange, 200, "application/json; charset=utf-8", value.toString().toByteArray(Charsets.UTF_8))
