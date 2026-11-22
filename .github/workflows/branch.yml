@@ -1,0 +1,104 @@
+name: Branch - validar e abrir PR
+run-name: Branch ${{ github.ref_name }} - ${{ github.sha }} - @${{ github.actor }}
+on:
+  push:
+    branches-ignore: [main]
+permissions:
+  contents: read
+concurrency:
+  group: branch-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  backend:
+    name: Backend build e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - name: Build e testes Kotlin
+        run: bash backend/gradlew -p backend --no-daemon build
+      - name: Relatorios de testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: |
+            backend/build/reports/tests/
+            backend/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  frontend:
+    name: Frontend build e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run test
+      - run: npm run build
+
+  pull-request:
+    name: Abrir PR para main
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const {owner, repo} = context.repo;
+            const head = context.ref.replace(/^refs\/heads\//, '');
+            const base = 'main';
+            if (head === base || context.payload.deleted) return;
+            const ref = await github.rest.git.getRef({owner, repo, ref: `heads/${head}`});
+            if (ref.data.object.sha !== context.sha) {
+              core.notice('Existe um push mais recente; esta execucao nao abrira PR.');
+              return;
+            }
+            const existing = await github.rest.pulls.list({owner, repo, state: 'open', head: `${owner}:${head}`, base});
+            if (existing.data.length) {
+              await core.summary.addLink('PR existente atualizado pelos commits da branch', existing.data[0].html_url).write();
+              return;
+            }
+            const comparison = await github.rest.repos.compareCommitsWithBasehead({owner, repo, basehead: `${base}...${head}`});
+            if (!comparison.data.ahead_by) {
+              core.notice('Sem commits novos em relacao a main.');
+              return;
+            }
+            const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const pr = await github.rest.pulls.create({
+              owner, repo, head, base, draft: true,
+              title: `Integrar ${head} em main`,
+              body: [
+                '## Alteracoes',
+                `Integracao da branch \`${head}\` na main. Revise o diff e complete esta descricao antes do merge.`,
+                '', '## Validacao inicial',
+                `Backend e frontend: builds e testes aprovados para o commit \`${context.sha}\`.`,
+                `[Execucao no Actions](${run})`,
+                '', 'Novos pushes atualizam este PR e executam as verificacoes novamente.',
+                'Este registro descreve apenas a validacao inicial; confira os checks do commit mais recente.',
+                'O merge e manual. A main sera validada novamente apos a integracao.'
+              ].join('\n')
+            });
+            await core.summary.addLink('PR criado em rascunho', pr.data.html_url).write();
