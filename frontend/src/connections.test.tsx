@@ -2,7 +2,7 @@ import {afterEach,expect,test,vi} from 'vitest';
 import {act,cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {App} from './main';
 
-afterEach(()=>{cleanup();vi.unstubAllGlobals()});
+afterEach(()=>{cleanup();vi.restoreAllMocks();vi.unstubAllGlobals()});
 const report=(bank:string)=>({bill:{id:`bill-${bank}`,totalAmount:50,currency:'BRL'},exportTotal:50,exportDifference:0,warnings:[],transactions:[],exportTransactions:[{id:`tx-${bank}`,item:`Compra ${bank}`,description:'',date:'2026-11-01',amount:50,currency:'BRL',status:'POSTED'}]});
 
 function fixtures(slowA?:Promise<unknown>,failA=false){
@@ -43,4 +43,53 @@ test('failure in one bank still permits choosing another',async()=>{
  fireEvent.change(screen.getByRole('combobox',{name:'Banco'}),{target:{value:'b'}});
  await screen.findByText('Compra B');
  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+
+test('open preview is available without closed bills and keeps pending purchases visible',async()=>{
+ const fetchMock=vi.fn(async(input:RequestInfo|URL)=>{
+  const path=String(input);
+  if(path.includes('/open-bill/export?'))return {ok:true,blob:async()=>new Blob(['fixture'])};
+  const body=path==='/api/v1/connections'?[{id:'a',name:'Banco A'}]:path.endsWith('/cards')?[{id:'card-A',name:'Cartão A',currency:'BRL',balance:999}]:path.endsWith('/bills')?[]:path.includes('/open-bill')?{period:{dateFrom:'2026-10-31',dateTo:'2026-11-30',source:'CALENDAR_ESTIMATE'},excludedOutsidePeriodCount:2,bill:null,isOpenPreview:true,currency:'BRL',previewTotal:25,warnings:[],transactions:[],previewTransactions:[{id:'pending',item:'Compra em aberto',date:'2026-11-13',amount:25,currency:'BRL',status:'PENDING'}]}:null;
+  if(!body)throw Error('Unexpected fixture request '+path);
+  return {ok:true,json:async()=>body};
+ });
+ vi.stubGlobal('fetch',fetchMock);render(<App/>);
+ await screen.findByText('Compra em aberto');
+ expect(screen.getByText('Pendente')).toBeTruthy();
+ expect(screen.getByText('Subtotal disponível')).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Início da prévia'),{target:{value:'2026-10-29'}});
+ fireEvent.change(screen.getByLabelText('Fim da prévia'),{target:{value:'2026-11-28'}});
+ fireEvent.click(screen.getByText('Aplicar intervalo'));
+ await waitFor(()=>expect(fetchMock.mock.calls.some(([url])=>String(url).endsWith('/open-bill?dateFrom=2026-10-29&dateTo=2026-11-28'))).toBe(true));
+ await screen.findByText('Compra em aberto');
+ expect(screen.queryByText('↓ Baixar Excel')).toBeNull();
+ vi.spyOn(URL,'createObjectURL').mockReturnValue('blob:fixture');
+ vi.spyOn(URL,'revokeObjectURL').mockImplementation(()=>{});
+ const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+ fireEvent.change(screen.getByLabelText('Início da prévia'),{target:{value:'2026-09-01'}});
+ fireEvent.click(screen.getByText('↓ Baixar Excel da prévia'));
+ await waitFor(()=>expect(click).toHaveBeenCalled());
+ expect(fetchMock.mock.calls.some(([url])=>String(url).endsWith('/open-bill/export?dateFrom=2026-10-31&dateTo=2026-11-30'))).toBe(true);
+ expect(fetchMock.mock.calls.some(([url])=>String(url)==='/api/v1/connections/a/cards/card-A/open-bill')).toBe(true);
+});
+
+
+test('bank selector belongs to section and switching banks keeps account statement open',async()=>{
+ const fetchMock=vi.fn(async(input:RequestInfo|URL)=>{
+  const path=String(input);const bank=path.includes('/connections/b/')?'B':'A';
+  const body=path==='/api/v1/connections'?[{id:'a',name:'Banco A'},{id:'b',name:'Banco B'}]:path.endsWith('/cards')?[]:path.endsWith('/accounts')?[{id:`account-${bank}`,name:`Conta ${bank}`,currency:'BRL',balance:10}]:path.includes('/statement?')?{currency:'BRL',warnings:[],summary:{inflowCount:0,outflowCount:0,inflowTotal:0,outflowTotal:0,netFlow:0},inflows:[],outflows:[],pending:[],unclassified:[],dailySummary:[]}:[];
+  return {ok:true,json:async()=>body};
+ });
+ vi.stubGlobal('fetch',fetchMock);render(<App/>);
+ const selector=await screen.findByRole('combobox',{name:'Banco'});
+ expect(selector.closest('aside')).toBeNull();expect(selector.closest('main')).not.toBeNull();
+ fireEvent.click(screen.getByText('Extrato da conta'));
+ await screen.findByText('Conta A');
+ fireEvent.change(screen.getByRole('combobox',{name:'Banco'}),{target:{value:'b'}});
+ await screen.findByText('Conta B');
+ expect(screen.getByRole('heading',{name:'Cada movimento, no seu lugar.'})).toBeTruthy();
+ expect(screen.getAllByRole('combobox',{name:'Banco'})).toHaveLength(1);
+ expect(screen.queryByRole('combobox',{name:'Conta bancária'})).toBeNull();
+ await waitFor(()=>expect(fetchMock.mock.calls.some(([url])=>String(url).includes('/connections/b/accounts/account-B/statement?'))).toBe(true));
 });
