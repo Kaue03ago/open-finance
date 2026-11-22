@@ -28,3 +28,5 @@ Documentação central do projeto. Os caminhos e comandos dos guias consideram a
 `projeto/` explica objetivos e planejamento; `arquitetura/` descreve o que existe no código; `guias/` contém procedimentos; `api/` documenta contratos; `integracoes/` registra detalhes dos provedores.
 
 Ao alterar uma rota, atualize sua referência. Ao mudar comandos, atualize o guia de execução. Funcionalidades planejadas devem permanecer identificadas como futuras. Os READMEs dos serviços são pontos de entrada para esta documentação, evitando instruções duplicadas.
+
+- [GitHub Actions: builds, testes e PR automatico](guias/github-actions.md)
