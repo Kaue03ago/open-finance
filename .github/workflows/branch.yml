@@ -1,5 +1,5 @@
 name: Branch - validar e abrir PR
-run-name: Branch ${{ github.ref_name }} - ${{ github.sha }} - @${{ github.actor }}
+# Sem run-name: GitHub exibe o titulo do commit no evento push.
 on:
   push:
     branches-ignore: [main]
@@ -89,7 +89,7 @@ jobs:
             const run = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
             const pr = await github.rest.pulls.create({
               owner, repo, head, base, draft: true,
-              title: `Integrar ${head} em main`,
+              title: `${head} → main`,
               body: [
                 '## Alteracoes',
                 `Integracao da branch \`${head}\` na main. Revise o diff e complete esta descricao antes do merge.`,
