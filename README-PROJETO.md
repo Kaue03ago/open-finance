@@ -16,7 +16,7 @@ O projeto funciona sob demanda na máquina do usuário, com backend Kotlin e fro
 - Download de faturas e prévias em Excel: **Item, Descrição, Data, Valor e Cor**.
 - Extrato individual por período, com entradas, saídas e resumo diário.
 - Extrato consolidado de um, vários ou todos os bancos selecionados, separado por moeda e com identificação da origem.
-- Exportação XLSX dos extratos individual e consolidado, com entradas positivas e saídas negativas.
+- Exportação XLSX dos extratos individual e consolidado, com valores positivos e tabelas coloridas separadas para entradas e saídas.
 - Demonstração offline com dados fictícios.
 
 ## Pré-requisitos e recursos utilizados

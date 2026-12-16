@@ -2,7 +2,7 @@
 
 ## Escolher banco
 
-Selecione Banco na barra lateral. As opções vêm da configuração local. Ao trocar de banco, as seleções anteriores são descartadas. A configuração é explicada no [guia de múltiplos bancos](multiplos-bancos.md).
+Selecione Banco nos filtros da seção Faturas do cartão ou Extrato da conta. A troca preserva a seção aberta. As opções vêm da configuração local. Ao trocar de banco, as seleções anteriores são descartadas. A configuração é explicada no [guia de múltiplos bancos](multiplos-bancos.md).
 
 ## Faturas
 
@@ -14,7 +14,7 @@ Baixar Excel gera as colunas Item, Descrição, Data, Valor e Cor. Pagamentos id
 
 Selecione Extrato da conta, escolha a conta, informe De e Até e clique Aplicar período. Os dois dias extremos estão incluídos. Para um dia, repita a data.
 
-Confira entradas, saídas, resultado líquido, tabelas e resumo diário. Pendências e status desconhecidos não entram nos totais principais. A aplicação não gera Excel de extrato nesta etapa.
+Confira entradas, saídas, resultado líquido, tabelas e resumo diário. Pendências e status desconhecidos não entram nos totais principais. Use Baixar Excel do extrato para exportar os confirmados do período.
 
 ## Atualização e conferência
 
@@ -34,7 +34,7 @@ Extrato da conta continua disponível para uma conta específica. Faturas do car
 
 Abra **Todos os cartões**, marque um ou mais bancos (ou use **Selecionar todos**) e clique em **Consultar cartões**. A lista mostra banco, nome e saldo informado de cada cartão. Esse saldo não é necessariamente o total da fatura.
 
-Use **Ver faturas** para abrir o banco e cartão escolhidos no fluxo individual. Selecione o vencimento, confira os lançamentos e use **Baixar Excel**. A exportação continua sendo de uma fatura de um cartão.
+Informe o intervalo e use **Ver lançamentos no período** para abrir a prévia do cartão escolhido. Para uma fatura fechada, escolha explicitamente o vencimento na tela de detalhes. A exportação continua sendo de uma fatura de um cartão.
 
 Falhas aparecem por banco e não impedem a consulta dos demais. Alterar os bancos marcados limpa o resultado anterior; consulte novamente para carregar a nova seleção. Ao retornar à lista conjunta, a seleção inicia com todos os bancos.
 
@@ -44,8 +44,14 @@ No seletor **Fatura · vencimento**, escolha **Em aberto · prévia**. A opção
 
 Na prévia, ajuste **Início da prévia** e **Fim da prévia** e clique em **Aplicar intervalo**. O período efetivamente consultado aparece acima do subtotal, junto com a quantidade excluída. Sem fechamento informado, a sugestão inclui somente o último dia do mês anterior e o mês atual; ajuste o início caso o ciclo comece antes.
 
-O Excel da prévia mantém as colunas Item, Descrição, Data, Valor e Cor. Inclui compras e estornos pendentes do período, excluindo pagamentos. Arquivo e aba identificam a prévia; o comentário no cabeçalho Valor registra o intervalo, subtotal, data da consulta e avisos. Exportação em BRL, bloqueada quando falta conversão. O download consulta novamente o provedor com as datas do relatório exibido (edições ainda não aplicadas não alteram o download), portanto os dados podem mudar após a consulta da tela.
+O Excel da prévia mantém as colunas Item, Descrição, Data, Valor e Cor. Inclui compras e estornos pendentes do período, excluindo pagamentos. Arquivo e aba identificam a prévia; o comentário no cabeçalho Valor registra o intervalo, subtotal, data da consulta e avisos. Exportação em BRL, bloqueada quando falta conversão. No frontend, o download usa o exportId do relatório exibido, sem consultar novamente o provedor. O backend mantém até 32 relatórios de cartão em memória por até 15 minutos; após expiração, reinício ou descarte por limite, atualize a consulta. As rotas diretas de exportação continuam consultando o provedor.
 
 ## Excel dos extratos
 
-Após consultar **Extrato da conta** ou **Extrato consolidado**, clique em **Baixar Excel do extrato**. O download usa a seleção efetivamente consultada, não alterações ainda não aplicadas. A API consulta novamente o provedor, portanto pode haver atualização dos dados entre tela e arquivo. Entradas são positivas e saídas negativas; somente confirmados entram no arquivo. No consolidado, resolva falhas de bancos antes de exportar. O formato segue Item, Descrição, Data, Valor e Cor, com a origem na Descrição.
+Após consultar **Extrato da conta** ou **Extrato consolidado**, clique em **Baixar Excel do extrato**. O download usa a seleção efetivamente consultada, não alterações ainda não aplicadas. A API consulta novamente o provedor, portanto pode haver atualização dos dados entre tela e arquivo. Entradas e saídas são positivas e ficam em tabelas separadas; somente confirmados entram no arquivo. No consolidado, resolva falhas de bancos antes de exportar. O formato segue Item, Descrição, Data, Valor e Cor, com a origem na Descrição.
+
+### Período em Todos os cartões
+
+Defina Início do período e Fim do período e use **Ver lançamentos no período** na linha do cartão. O intervalo segue para a consulta e para a exportação individual da prévia. A ação da lista sempre respeita o intervalo; para consultar uma fatura fechada, escolha explicitamente o vencimento na tela de detalhes. As datas não filtram os cartões nem seus saldos e não criam um total agregado de compras; a prévia continua limitada a pendentes sem vínculo.
+
+Atualização de 01/12/2026: o Excel de extratos usa duas tabelas na mesma aba (Entradas em A:E e Saídas em G:K), com valores positivos. Fundo das entradas azul-claro 1 (#6FA8DC), saídas vermelho-claro 3 (#F4CCCC); Cor permanece vazia. Faturas e prévias de cartão mantêm suas regras de sinais. O filtro de tipo no extrato individual afeta os lançamentos exibidos; resumos e exportação continuam completos no período. O menu pode ser recolhido e expandido pelo botão no canto superior esquerdo.

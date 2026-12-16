@@ -8,6 +8,8 @@
 
 Todos os comandos abaixo partem da raiz OpenFinance. Primeiras instalações exigem internet.
 
+Para a primeira execução sem credenciais, prefira o [roteiro demo ponta a ponta](avaliacao-end-to-end.md), que inclui resultados esperados.
+
 ## 1. Backend pelo IntelliJ
 
 Importe backend/build.gradle.kts como projeto Gradle, usando JDK 21. Abra backend/src/main/kotlin/br/com/openfinance/api/Server.kt e execute a função main.
@@ -61,3 +63,7 @@ O modo demo do servidor usa cartões fictícios, sem ler a configuração real n
 Abra a pasta OpenFinance por File → Open. No painel de arquivos, clique com o botão direito em backend/build.gradle.kts e escolha Link Gradle Project. Assim, toda a árvore do repositório fica visível, enquanto o Gradle usa somente backend.
 
 Se houver um vínculo antigo com a raiz, use Unlink Gradle Project para esse vínculo e vincule backend/build.gradle.kts. Não execute gradle init na raiz. Open as Project no arquivo Gradle abre apenas a pasta backend como projeto; prefira vincular o Gradle mantendo OpenFinance aberto.
+
+## Validar instalação e encerrar
+
+Execute `java -version`, `node --version` e `npm --version` antes de iniciar. Comandos de build não iniciam os servidores. Vite usa porta fixa 5173; se estiver ocupada, encerre sua instância anterior. Frontend compilado não é servido pelo Kotlin nesta versão. Encerre cada processo com Ctrl+C. Consulte [problemas comuns](desenvolvimento.md).

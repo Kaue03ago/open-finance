@@ -162,13 +162,14 @@ Erros retornam JSON no formato:
 | 409 | `ITEM_NOT_READY` | Coleta do item não terminou com sucesso. |
 | 409 | `CONSENT_EXPIRED` | Consentimento informado está vencido. |
 | 409 | `BILL_LINK_UNAVAILABLE` | Não foi possível identificar os lançamentos da fatura com segurança. |
+| 409 | `INCOMPLETE_STATEMENT` | Extrato consolidado incompleto; exportação bloqueada. |
 | 409 | `CURRENCY_MISMATCH` | Exportação sem conversão para algum lançamento exportável. |
-| 422 | `UNSUPPORTED_CURRENCY` | Fatura fora de BRL para exportação. |
+| 422 | `UNSUPPORTED_CURRENCY` | Exportação fora de BRL. |
 | 422 | `EXPORT_LIMIT` | Exportação excede 100 mil linhas. |
 | 502 | Outros códigos do adaptador | Falha de acesso ao provedor, rede, contrato ou paginação; o código indica a causa. |
 | 500 | `INTERNAL_ERROR` | Falha interna não prevista. |
 
-O extrato aceita dateFrom e dateTo; as demais consultas não aceitam filtros de data. Não há paginação pública nem filtro itemId nas URLs. A paginação do provedor é percorrida internamente. As consultas não forçam atualização bancária. Respostas usam `Cache-Control: no-store`; evite consultas automáticas repetidas sem necessidade. Um futuro frontend em outra origem exigirá configuração específica: CORS externo está bloqueado.
+Extratos individual/consolidado e suas exportações exigem dateFrom e dateTo. A prévia aberta e sua exportação aceitam o par opcional; sem ele sugerem um período. Listagem de cartões e faturas vinculadas não usam esse filtro. Não há paginação pública nem filtro itemId nas URLs. A paginação do provedor é percorrida internamente. As consultas não forçam atualização bancária. Respostas usam `Cache-Control: no-store`; evite consultas automáticas repetidas sem necessidade. Um futuro frontend em outra origem exigirá configuração específica: CORS externo está bloqueado.
 
 ## Extrato da conta bancária por período
 
@@ -186,7 +187,7 @@ Valores de entrada e saída são positivos; netFlow = entradas menos saídas. Va
 
 A data é o dia informado no timestamp do provedor, sem converter o fuso. A aplicação percorre os cursores disponíveis e filtra o período localmente; não força sincronização, não assegura cobertura histórica integral e não retorna resultado parcial em falhas de paginação. Movimentos duplicados ou de outra conta invalidam a resposta. Essa estratégia pode consultar mais dados que o período pedido.
 
-O balance retornado em account é o saldo informado atualmente pelo provedor, não saldo inicial ou final do período. Transferências, aplicações, resgates e pagamentos de cartão permanecem como movimentações; não representam necessariamente receitas/despesas. Esta rota retorna JSON, sem exportação Excel de extrato nesta etapa.
+O balance retornado em account é o saldo informado atualmente pelo provedor, não saldo inicial ou final do período. Transferências, aplicações, resgates e pagamentos de cartão permanecem como movimentações; não representam necessariamente receitas/despesas. Esta rota retorna JSON; acrescente /export ao caminho antes da query para obter o Excel do extrato.
 
 ## Extrato consolidado
 
@@ -194,6 +195,14 @@ A rota `GET /api/v1/statements` aceita `connectionIds` separados por vírgula, `
 
 ### Excel dos extratos
 
-As rotas de extrato com `/export` retornam XLSX e aceitam os mesmos filtros obrigatórios das consultas JSON. Colunas: Item, Descrição, Data, Valor e Cor. Somente entradas e saídas confirmadas, em ordem de data; saídas negativas. A descrição identifica a conta e, no consolidado, o banco e o ID da conta. Pendentes e não classificados ficam fora; pagamentos de cartão e transferências permanecem. Sem compensação entre contas próprias.
+As rotas de extrato com `/export` retornam XLSX e aceitam os mesmos filtros obrigatórios das consultas JSON. Colunas: Item, Descrição, Data, Valor e Cor. Somente entradas e saídas confirmadas, em ordem de data; saídas positivas em tabela própria. A descrição identifica a conta e, no consolidado, o banco e o ID da conta. Pendentes e não classificados ficam fora; pagamentos de cartão e transferências permanecem. Sem compensação entre contas próprias.
 
 Consolidado incompleto retorna `409 INCOMPLETE_STATEMENT`, sem arquivo. Contas fora de BRL retornam `422 UNSUPPORTED_CURRENCY`; valor confirmado sem conversão retorna `409 CURRENCY_MISMATCH`. Limite de 100 mil linhas. Extrato vazio válido gera somente cabeçalhos. O comentário em Valor registra período, instante da consulta e avisos.
+
+Atualização de 01/12/2026: o Excel de extratos usa duas tabelas na mesma aba (Entradas em A:E e Saídas em G:K), com valores positivos. Fundo das entradas azul-claro 1 (#6FA8DC), saídas vermelho-claro 3 (#F4CCCC); Cor permanece vazia. Faturas e prévias de cartão mantêm suas regras de sinais. O filtro de tipo no extrato individual afeta os lançamentos exibidos; resumos e exportação continuam completos no período. O menu pode ser recolhido e expandido pelo botão no canto superior esquerdo.
+
+### Exportação do relatório de cartão exibido
+
+As consultas de fatura fechada e prévia retornam `exportId`. O frontend baixa `GET /api/v1/exports/{exportId}` (sem prefixo de conexão ou parâmetros), usando o relatório já consultado. Não há nova chamada à Pluggy neste download. As regras de exclusão de pagamentos, status e conversão continuam aplicadas; o arquivo corresponde à tabela exportável, não à tabela de auditoria.
+
+Os relatórios ficam somente em memória, por até 15 minutos, limitados a 32 por processo. Expiração, descarte ou reinício retornam HTTP 410 `EXPORT_EXPIRED`; atualize a tela para obter outro identificador. As rotas diretas `/bills/{id}/export` e `/cards/{id}/open-bill/export` continuam disponíveis e realizam uma nova consulta. Exportações de extrato também continuam realizando nova consulta.
