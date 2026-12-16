@@ -49,8 +49,8 @@ test('failure in one bank still permits choosing another',async()=>{
 test('open preview is available without closed bills and keeps pending purchases visible',async()=>{
  const fetchMock=vi.fn(async(input:RequestInfo|URL)=>{
   const path=String(input);
-  if(path.includes('/open-bill/export?'))return {ok:true,blob:async()=>new Blob(['fixture'])};
-  const body=path==='/api/v1/connections'?[{id:'a',name:'Banco A'}]:path.endsWith('/cards')?[{id:'card-A',name:'Cartão A',currency:'BRL',balance:999}]:path.endsWith('/bills')?[]:path.includes('/open-bill')?{period:{dateFrom:'2026-10-31',dateTo:'2026-11-30',source:'CALENDAR_ESTIMATE'},excludedOutsidePeriodCount:2,bill:null,isOpenPreview:true,currency:'BRL',previewTotal:25,warnings:[],transactions:[],previewTransactions:[{id:'pending',item:'Compra em aberto',date:'2026-11-13',amount:25,currency:'BRL',status:'PENDING'}]}:null;
+  if(path.includes('/exports/snapshot-test'))return {ok:true,blob:async()=>new Blob(['fixture'])};
+  const body=path==='/api/v1/connections'?[{id:'a',name:'Banco A'}]:path.endsWith('/cards')?[{id:'card-A',name:'Cartão A',currency:'BRL',balance:999}]:path.endsWith('/bills')?[]:path.includes('/open-bill')?{exportId:'snapshot-test',period:{dateFrom:'2026-10-31',dateTo:'2026-11-30',source:'CALENDAR_ESTIMATE'},excludedOutsidePeriodCount:2,bill:null,isOpenPreview:true,currency:'BRL',previewTotal:25,warnings:[],transactions:[],previewTransactions:[{id:'pending',item:'Compra em aberto',date:'2026-11-13',amount:25,currency:'BRL',status:'PENDING'}]}:null;
   if(!body)throw Error('Unexpected fixture request '+path);
   return {ok:true,json:async()=>body};
  });
@@ -70,7 +70,7 @@ test('open preview is available without closed bills and keeps pending purchases
  fireEvent.change(screen.getByLabelText('Início da prévia'),{target:{value:'2026-09-01'}});
  fireEvent.click(screen.getByText('↓ Baixar Excel da prévia'));
  await waitFor(()=>expect(click).toHaveBeenCalled());
- expect(fetchMock.mock.calls.some(([url])=>String(url).endsWith('/open-bill/export?dateFrom=2026-10-31&dateTo=2026-11-30'))).toBe(true);
+ expect(fetchMock.mock.calls.some(([url])=>String(url).endsWith('/exports/snapshot-test'))).toBe(true);
  expect(fetchMock.mock.calls.some(([url])=>String(url)==='/api/v1/connections/a/cards/card-A/open-bill')).toBe(true);
 });
 
@@ -92,4 +92,45 @@ test('bank selector belongs to section and switching banks keeps account stateme
  expect(screen.getAllByRole('combobox',{name:'Banco'})).toHaveLength(1);
  expect(screen.queryByRole('combobox',{name:'Conta bancária'})).toBeNull();
  await waitFor(()=>expect(fetchMock.mock.calls.some(([url])=>String(url).includes('/connections/b/accounts/account-B/statement?'))).toBe(true));
+});
+
+
+test('menu collapses and statement direction filter changes visible movements',async()=>{
+ const tx=(description:string,direction:string)=>({id:description,description,date:'2026-11-01',amount:10,currency:'BRL',status:'POSTED',direction});
+ vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL)=>{
+  const path=String(input);let body:unknown=[];
+  if(path==='/api/v1/connections')body=[{id:'a',name:'Banco A'}];
+  else if(path.endsWith('/accounts'))body=[{id:'account-a',name:'Conta A',currency:'BRL',balance:0}];
+  else if(path.includes('/statement?'))body={currency:'BRL',warnings:[],summary:{inflowCount:1,outflowCount:1,inflowTotal:10,outflowTotal:10,netFlow:0},inflows:[tx('Entrada teste','CREDIT')],outflows:[tx('Saída teste','DEBIT')],pending:[],unclassified:[],dailySummary:[]};
+  return {ok:true,json:async()=>body};
+ }));
+ render(<App/>);fireEvent.click(await screen.findByText('Extrato da conta'));
+ await screen.findByText('Entrada teste');
+ fireEvent.click(screen.getByRole('button',{name:'Recolher menu'}));
+ expect(screen.queryByRole('button',{name:'Extrato da conta'})).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Expandir menu'}));
+ expect(screen.getByText('Extrato da conta')).toBeTruthy();
+ fireEvent.change(screen.getByLabelText(/Tipo de transação/),{target:{value:'CREDIT'}});
+ expect(screen.queryByText('Saída teste')).toBeNull();expect(screen.getByText('Entrada teste')).toBeTruthy();
+ fireEvent.change(screen.getByLabelText(/Tipo de transação/),{target:{value:'DEBIT'}});
+ expect(screen.queryByText('Entrada teste')).toBeNull();expect(screen.getByText('Saída teste')).toBeTruthy();
+});
+
+test('closed invoice downloads the displayed snapshot without querying the bank again',async()=>{
+ const original=fixtures();
+ const fetchMock=vi.fn(async(input:RequestInfo|URL)=>{
+  const path=String(input);
+  if(path==='/api/v1/exports/closed-snapshot')return {ok:true,blob:async()=>new Blob(['fixture'])};
+  if(path.endsWith('/transactions'))return {ok:true,json:async()=>({...report('A'),exportId:'closed-snapshot'})};
+  return original(input);
+ });
+ vi.stubGlobal('fetch',fetchMock);render(<App/>);
+ await screen.findByText('Compra A');
+ vi.spyOn(URL,'createObjectURL').mockReturnValue('blob:fixture');
+ vi.spyOn(URL,'revokeObjectURL').mockImplementation(()=>{});
+ const click=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>{});
+ const before=fetchMock.mock.calls.length;
+ fireEvent.click(screen.getByText('↓ Baixar Excel'));
+ await waitFor(()=>expect(click).toHaveBeenCalled());
+ expect(fetchMock.mock.calls.slice(before).map(([url])=>String(url))).toEqual(['/api/v1/exports/closed-snapshot']);
 });
