@@ -24,6 +24,18 @@ fun main(args: Array<String>) {
 
 class LocalApi(private val connections: ConnectionRegistry, port: Int = 8080) : AutoCloseable {
     constructor(billing: BillingService, port: Int = 8080) : this(ConnectionRegistry.single(billing), port)
+    private val exports = object : LinkedHashMap<String, Pair<Long, () -> ByteArray>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, () -> ByteArray>>): Boolean = size > 32
+    }
+    private fun snapshot(report: JsonObject, generate: () -> ByteArray): JsonObject {
+        val id = java.util.UUID.randomUUID().toString()
+        synchronized(exports) {
+            val now = System.currentTimeMillis()
+            exports.entries.removeIf { now - it.value.first > 900_000 }
+            exports[id] = now to generate
+        }
+        return JsonObject(report + ("exportId" to JsonPrimitive(id)))
+    }
     private val executor = Executors.newFixedThreadPool(4)
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 32).apply {
         this.executor = this@LocalApi.executor
@@ -54,6 +66,17 @@ class LocalApi(private val connections: ConnectionRegistry, port: Int = 8080) : 
                 error(exchange, 405, "METHOD_NOT_ALLOWED", "Esta API oferece somente consultas GET."); return
             }
             val requestedPath = exchange.requestURI.path
+            val savedExport = Regex("/api/v1/exports/([A-Za-z0-9-]+)").matchEntire(requestedPath)
+            if (savedExport != null) {
+                if (exchange.requestURI.rawQuery != null) throw AppException("INVALID_QUERY", "Esta rota não aceita parâmetros.")
+                val entry = synchronized(exports) { exports[savedExport.groupValues[1]] }
+                if (entry == null || System.currentTimeMillis() - entry.first > 900_000) {
+                    error(exchange, 410, "EXPORT_EXPIRED", "A consulta expirou. Atualize a tela antes de baixar o Excel."); return
+                }
+                val bytes = entry.second()
+                exchange.responseHeaders.set("Content-Disposition", "attachment; filename=\"consulta-cartao.xlsx\"")
+                send(exchange, 200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes); return
+            }
             if (requestedPath == "/api/v1/cards/unified") {
                 json(exchange, UnifiedCards(connections).report(exchange.requestURI.rawQuery)); return
             }
@@ -93,7 +116,7 @@ class LocalApi(private val connections: ConnectionRegistry, port: Int = 8080) : 
                 path == "/api/v1/cards" -> json(exchange, JsonArray(billing.cards()))
                 openBill != null -> {
                     val report = billing.openBill(openBill.groupValues[1], query?.let { StatementPeriod.parse(it) })
-                    if (openBill.groupValues[2].isEmpty()) json(exchange, report) else {
+                    if (openBill.groupValues[2].isEmpty()) json(exchange, snapshot(report) { ExcelExport.createPreview(report) }) else {
                         val bytes = ExcelExport.createPreview(report)
                         val period = report.getValue("period").jsonObject
                         val from = period.getValue("dateFrom").jsonPrimitive.content
@@ -105,7 +128,7 @@ class LocalApi(private val connections: ConnectionRegistry, port: Int = 8080) : 
                 cardsBills != null -> json(exchange, JsonArray(billing.bills(cardsBills.groupValues[1])))
                 billRoute != null -> {
                     val report = billing.report(billRoute.groupValues[1])
-                    if (!exporting) json(exchange, report.json()) else {
+                    if (!exporting) json(exchange, snapshot(report.json()) { ExcelExport.create(report) }) else {
                         val bytes = ExcelExport.create(report)
                         val id = billRoute.groupValues[1]
                         exchange.responseHeaders.set("Content-Disposition", "attachment; filename=\"fatura-$id.xlsx\"")
