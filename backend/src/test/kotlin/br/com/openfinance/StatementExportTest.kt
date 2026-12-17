@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Assertions.*
 
 class StatementExportTest {
-    @Test fun `individual and consolidated routes export signed rows and preserve origin`() {
+    @Test fun `individual and consolidated routes export two colored tables with positive values and preserve origin`() {
         val registry = ConnectionRegistry.demo()
         LocalApi(registry, 0).use { api ->
             api.start()
@@ -23,13 +23,19 @@ class StatementExportTest {
                 assertEquals(200, response.statusCode())
                 XSSFWorkbook(ByteArrayInputStream(response.body())).use { workbook ->
                     val sheet = workbook.getSheet("Extrato")
-                    assertEquals(if(index == 0) 2 else 4, sheet.lastRowNum)
-                    assertEquals(listOf("Item", "Descrição", "Data", "Valor", "Cor"), (0..4).map { sheet.getRow(0).getCell(it).stringCellValue })
-                    val values = (1..sheet.lastRowNum).map { sheet.getRow(it).getCell(3).numericCellValue }
-                    assertEquals(if(index == 0) 975.0 else 2950.0, values.sum())
-                    assertTrue(values.any { it < 0 })
-                    if(index == 1) assertTrue(sheet.getRow(1).getCell(1).stringCellValue.contains("Banco"))
-                    assertEquals(2026, sheet.getRow(1).getCell(2).localDateTimeCellValue.year)
+                    val count = if(index == 0) 1 else 2
+                    assertEquals("Entradas", sheet.getRow(0).getCell(0).stringCellValue)
+                    assertEquals("Saídas", sheet.getRow(0).getCell(6).stringCellValue)
+                    for (offset in listOf(0,6)) {
+                        assertEquals(listOf("Item", "Descrição", "Data", "Valor", "Cor"), (0..4).map { sheet.getRow(1).getCell(offset+it).stringCellValue })
+                        val values = (2 until 2+count).map { sheet.getRow(it).getCell(offset+3).numericCellValue }
+                        assertTrue(values.all { it >= 0 })
+                        assertEquals(if(offset == 6) count*25.0 else if(index == 0) 1000.0 else 3000.0, values.sum())
+                        val rgb=sheet.getRow(2).getCell(offset+3).cellStyle.fillForegroundXSSFColor.rgb.joinToString("") { "%02X".format(it.toInt() and 255) }
+                        assertEquals(if(offset==0) "6FA8DC" else "F4CCCC",rgb)
+                        assertEquals(2026,sheet.getRow(2).getCell(offset+2).localDateTimeCellValue.year)
+                    }
+                    if(index==1) assertTrue(sheet.getRow(2).getCell(1).stringCellValue.contains("Banco"))
                 }
             }
             assertEquals(400, get("/api/v1/statements/export?connectionIds=demo-1").statusCode())

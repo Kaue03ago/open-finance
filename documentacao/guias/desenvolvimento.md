@@ -10,7 +10,7 @@ npm run test --prefix frontend
 npm run build --prefix frontend
 ```
 
-O primeiro compila, testa e empacota o backend. O segundo verifica TypeScript e gera frontend/dist. Para apenas testes Kotlin, substitua build por test. O relatório fica em backend/build/reports/tests/test/index.html. Os testes usam dados fictícios e não comprovam acesso a bancos reais.
+O primeiro compila, testa e empacota o backend. O segundo executa os testes React; o terceiro verifica TypeScript e gera frontend/dist. Para apenas testes Kotlin, substitua build por test. O relatório fica em backend/build/reports/tests/test/index.html. Os testes usam dados fictícios e não comprovam acesso a bancos reais.
 
 ## Problemas comuns
 
@@ -35,3 +35,17 @@ backend/build e frontend/dist são resultados gerados. node_modules, caches Grad
 Mantenha package-lock.json versionado e use npm ci para instalação reproduzível. Atualize documentação junto das mudanças de comportamento. Evite registrar dados financeiros reais em fixtures.
 
 Os testes de conexões verificam escopo de contas/faturas, isolamento de falhas e exportação. Os testes React simulam respostas lentas e falhas para conferir a troca de bancos sem dados antigos. Não consultam os bancos reais.
+
+## Limites da validação
+
+Testes unitários e de integração local verificam regras, paginação, isolamento entre conexões, relatórios e geração de Excel com fixtures. Testes React usam respostas HTTP simuladas. Não substituem uma execução real no navegador nem certificam cobertura bancária. Para uma avaliação manual repetível, siga o [roteiro ponta a ponta](avaliacao-end-to-end.md).
+
+| Sintoma adicional | Orientação |
+| --- | --- |
+| Prévia vazia no demo | A fixture atual contém lançamentos vinculados e confirmados; prévia vazia é esperada. |
+| Excel consolidado indisponível | Corrija bancos com falha; resultado parcial não é exportado como completo. |
+| Campo alterado mas resultado antigo | Clique em Aplicar período/intervalo ou Consultar; o download usa a consulta exibida. |
+| Gradle na raiz não encontra build | Vincule backend/build.gradle.kts; não execute gradle init na raiz. |
+| Erro 401/403 do provedor | Verifique localmente credenciais, validade, permissões e acesso ao item; não envie segredos em tickets. |
+
+Veja também [CI e PRs](github-actions.md). O workflow de main é acionado por PR fechado com merge, não por push direto; os jobs verificam o commit integrado.

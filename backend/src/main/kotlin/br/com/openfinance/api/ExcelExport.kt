@@ -33,17 +33,50 @@ object ExcelExport {
         val currencies = report["summaryByCurrency"]?.jsonArray?.map { it.jsonObject.getValue("currency").jsonPrimitive.content }
             ?: listOf(report.getValue("currency").jsonPrimitive.content)
         if (currencies.any { it != "BRL" }) throw AppException("UNSUPPORTED_CURRENCY", "A exportação de extrato exige contas em BRL.")
-        val rows = listOf("inflows", "outflows").flatMap { field -> report[field].arrayValue().map { element ->
-            val tx = element.objectValue()
-            val amount = tx["amount"]?.takeUnless { it == JsonNull }?.decimal()?.abs()
-            val origin = if (tx.containsKey("connectionName")) "${tx["connectionName"].stringValue()} / ${tx["accountName"].stringValue()} (${tx["accountId"].stringValue()})"
-                else report["account"].objectValue()["name"].stringValue()
-            BillLine(tx["id"].stringValue(), tx["description"].stringValue(), origin,
-                LocalDate.parse(tx["date"].stringValue()), if (field == "outflows") amount?.negate() else amount,
-                tx["currency"].stringValue(), tx["status"].stringValue())
-        } }.sortedWith(compareBy({ it.date }, { it.description }, { it.id }))
+        val rows = listOf("inflows", "outflows").flatMap { report[it].arrayValue() }.map { it.objectValue() }
+        if (rows.size > 100_000) throw AppException("EXPORT_LIMIT", "Limite de 100 mil linhas por exportação.")
+        if (rows.any { it["amount"] == null || it["amount"] == JsonNull }) throw AppException("CURRENCY_MISMATCH", "Há lançamento sem conversão para exportar.")
+        val incomingIds = report["inflows"].arrayValue().size
+        // Preserve direction independently of the numeric sign, including zero-value movements.
+        fun lines(field: String) = report[field].arrayValue().map { it.objectValue() }.sortedWith(compareBy({ it["date"].stringValue() }, { it["id"].stringValue() }))
         val period = report["period"].objectValue()
-        return write(rows, "BRL", "Extrato", "Período: ${period["dateFrom"]} a ${period["dateTo"]}\nSomente confirmados. Entradas positivas; saídas negativas. Pendentes e não classificados excluídos. Transferências próprias não compensadas.\nConsultado em: ${report["fetchedAt"]}\n" + report["warnings"].arrayValue().joinToString("\n") { it.stringValue() })
+        XSSFWorkbook().use { workbook ->
+            val sheet = workbook.createSheet("Extrato")
+            val font = workbook.createFont().apply { color = IndexedColors.BLACK.index }
+            fun section(field: String, title: String, offset: Int, hex: String) {
+                val color = org.apache.poi.xssf.usermodel.XSSFColor(java.awt.Color.decode(hex), org.apache.poi.xssf.usermodel.DefaultIndexedColorMap())
+                fun style(format: String? = null, bold: Boolean = false) = workbook.createCellStyle().apply {
+                    setFillForegroundColor(color); fillPattern = org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND
+                    setFont(if (bold) workbook.createFont().apply { this.bold = true; this.color = IndexedColors.BLACK.index } else font)
+                    if (format != null) dataFormat = workbook.createDataFormat().getFormat(format)
+                }
+                val regular = style(); val heading = style(bold = true)
+                val dates = style("dd/mm/yyyy"); val amounts = style("#,##0.00")
+                fun row(index: Int) = sheet.getRow(index) ?: sheet.createRow(index)
+                row(0).createCell(offset).apply { setCellValue(title); cellStyle = heading }
+                listOf("Item", "Descrição", "Data", "Valor", "Cor").forEachIndexed { col, label -> row(1).createCell(offset+col).apply { setCellValue(label); cellStyle = heading } }
+                lines(field).forEachIndexed { index, tx ->
+                    val r = row(index+2)
+                    for (col in 0..4) r.createCell(offset+col).cellStyle = regular
+                    r.getCell(offset).setCellValue(tx["description"].stringValue())
+                    val origin = if (tx.containsKey("connectionName")) "${tx["connectionName"].stringValue()} / ${tx["accountName"].stringValue()} (${tx["accountId"].stringValue()})" else report["account"].objectValue()["name"].stringValue()
+                    r.getCell(offset+1).setCellValue(origin)
+                    r.getCell(offset+2).apply { setCellValue(LocalDate.parse(tx["date"].stringValue()).atStartOfDay()); cellStyle = dates }
+                    r.getCell(offset+3).apply { setCellValue(tx["amount"].decimal().abs().toDouble()); cellStyle = amounts }
+                    r.getCell(offset+4).setBlank()
+                }
+                listOf(42,40,15,18,12).forEachIndexed { col, width -> sheet.setColumnWidth(offset+col,width*256) }
+                val helper=workbook.creationHelper
+                val comment=sheet.createDrawingPatriarch().createCellComment(helper.createClientAnchor().apply { col1=offset.toShort(); col2=(offset+5).toShort(); row1=0; row2=8 })
+                comment.author="OpenFinance"
+                comment.string=helper.createRichTextString("$title — valores positivos. Período: ${period["dateFrom"]} a ${period["dateTo"]}. Somente confirmados. Entradas: $incomingIds. Consultado em: ${report["fetchedAt"]}.\n"+report["warnings"].arrayValue().joinToString("\n") { it.stringValue() })
+                row(0).getCell(offset).cellComment=comment
+            }
+            section("inflows", "Entradas", 0, "#6FA8DC")
+            section("outflows", "Saídas", 6, "#F4CCCC")
+            sheet.setColumnWidth(5,3*256); sheet.createFreezePane(0,2)
+            return ByteArrayOutputStream().use { out -> workbook.write(out); out.toByteArray() }
+        }
     }
 
     private fun write(rows: List<BillLine>, currency: String, title: String, note: String): ByteArray {

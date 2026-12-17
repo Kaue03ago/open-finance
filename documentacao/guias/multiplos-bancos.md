@@ -54,4 +54,4 @@ Execute em terminais separados. Escolha Banco 1 ou Banco 2 na interface. O modo 
 
 Para seleção simultânea, consulte o [contrato do extrato consolidado](../api/extrato-consolidado.md) e o [guia de uso](uso.md#extrato-consolidado).
 
-Em **Todos os cartões**, selecione os bancos e clique em **Consultar cartões**. Cada linha identifica o banco e o cartão. **Ver faturas** abre o fluxo individual com aquele banco e cartão selecionados; escolha o vencimento e use **Baixar Excel**. Para voltar à lista conjunta, clique novamente em **Todos os cartões** e consulte os bancos desejados. Veja o [contrato da listagem](../api/cartoes-unificados.md).
+Em **Todos os cartões**, selecione os bancos e clique em **Consultar cartões**. Cada linha identifica o banco e o cartão. **Ver lançamentos no período** abre a prévia com o banco, cartão e datas selecionados. Na tela de detalhes, é possível escolher uma fatura fechada por vencimento. Para voltar à lista conjunta, clique novamente em **Todos os cartões** e consulte os bancos desejados. Veja o [contrato da listagem](../api/cartoes-unificados.md).

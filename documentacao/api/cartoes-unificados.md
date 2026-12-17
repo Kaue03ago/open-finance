@@ -43,3 +43,7 @@ Após escolher um cartão, use as rotas existentes:
 3. `/api/v1/connections/{connectionId}/bills/{billId}/export?format=xlsx`
 
 A consulta e o Excel continuam individuais por fatura. Não há exportação conjunta de cartões nesta etapa. Consultas são sob demanda e não persistem resultados em banco de dados.
+
+## Intervalo na interface
+
+A rota de listagem não aceita datas. Os campos da interface seguem para `/api/v1/connections/{connectionId}/cards/{cardId}/open-bill?dateFrom=…&dateTo=…` ao clicar em Ver lançamentos no período. Não há soma histórica de compras nem filtro do saldo da lista. Para uma fatura fechada, o usuário seleciona explicitamente o vencimento nos detalhes.

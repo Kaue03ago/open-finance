@@ -1,48 +1,74 @@
-> Registro histórico da integração. Comandos atuais estão no [guia de execução](../guias/execucao-local.md). Planos, preços e cobertura citados devem ser reconfirmados no provedor.
+# Como funciona a integração com a Pluggy
 
-# Validação do provedor — 01/11/2026
+Revisão: 29/11/2026. Este texto distingue recursos da plataforma e funcionalidades implementadas neste projeto.
 
-## Acesso e preço
+## Papel da plataforma
 
-O [quickstart](https://docs.pluggy.ai/en/docs/quickstart) orienta cadastro e criação de aplicação no Dashboard e informa que novas aplicações têm acesso a conectores sandbox. A [página do produto](https://www.pluggy.ai/produtos/pluggy-api) anuncia sandbox gratuito e disponível no cadastro.
+A Pluggy fornece uma API que organiza dados financeiros obtidos por conexões com instituições. Nosso backend consulta essa API; o navegador não acessa diretamente o banco. A cobertura depende do conector e do compartilhamento autorizado. Consulte a [referência oficial](https://docs.pluggy.ai/en/reference) e o [glossário](https://v2.docs.pluggy.ai/en/docs/get-started/glossary).
 
-A [página de preços](https://www.pluggy.ai/precos) publica Dados a partir de R$ 2.500/mês, até 500 conexões ativas, e teste de produção por 15 dias sem cartão. Também informa acesso pessoal gratuito via conector MeuPluggy, que lê dados previamente conectados no portal Meu Pluggy; são até cinco conexões ativas por titular, sem SLA/contrato e sem categorização automática. O fluxo do portal é diferente do onboarding comercial.
+```text
+Titular autoriza a conexão → Pluggy coleta dados disponibilizados pela instituição
+Navegador → API Kotlin → API Pluggy → dados da conexão
+Navegador ← JSON ou XLSX ← validação, filtros e formatação no Kotlin
+```
 
-Conclusão: Pluggy serve à prova de conceito de sandbox. Para produção pessoal, investigar primeiro MeuPluggy; não presumir necessidade do plano comercial. Elegibilidade da conta concreta, limites de requisições e disponibilidade dos bancos escolhidos ainda precisam ser confirmados no cadastro/fornecedor. Nenhum plano foi contratado e o teste de produção não foi ativado por este projeto.
+## Vocabulário
 
-## Contratos consultados antes da implementação
+| Conceito | Significado no projeto |
+| --- | --- |
+| Aplicação Pluggy | Contexto das credenciais utilizadas pelo backend. |
+| Client ID / Client Secret | Identificação e segredo da aplicação; ficam no servidor. |
+| API Key | Credencial temporária obtida pelo backend em POST /auth. |
+| Connect Token | Token limitado usado no fluxo de conexão; não substitui a API Key nas consultas detalhadas. |
+| Connector | Integração oferecida para uma instituição e modalidade de acesso. |
+| Item / itemId | Conexão autorizada; não é o ID de uma transação nem necessariamente uma única conta. |
+| Account / accountId | Conta bancária ou cartão disponibilizado dentro da conexão. |
+| Bill / billId | Fatura disponibilizada pelo provedor, distinta de um lançamento individual. |
+| connectionId | Apelido interno do nosso sistema, como banco-a; resolve um itemId privado no backend. |
 
-| Função | Contrato | Fonte oficial |
+Um item pode disponibilizar várias contas e cartões. O cadastro local não cria consentimento nem concede acesso a um item de outra aplicação. A interface usa connectionId; não precisa receber Client Secret ou API Key.
+
+## Autenticação e autorização
+
+No fluxo geral da plataforma, o servidor autentica a aplicação, emite um Connect Token para o fluxo de conexão, o titular conclui a autorização e o servidor passa a ler os dados permitidos. API Key e Client Secret permanecem no backend. A documentação oficial distingue seus escopos e prazos; consulte [autenticação](https://docs.pluggy.ai/en/reference/authentication) e [credenciais](https://docs.pluggy.ai/en/docs/security/credentials) ao configurar ou renovar acesso.
+
+**Neste MVP**, o fluxo de conexão acontece fora da nossa interface, pelos recursos disponibilizados pelo provedor. Configuramos itens já autorizados em arquivo local. Não implementamos Pluggy Connect, emissão de Connect Token, cadastro pelo navegador, renovação de consentimento ou webhooks.
+
+No código, PluggyClient autentica com POST /auth, guarda a chave em memória e tenta autenticar novamente diante de HTTP 401. Retentativas limitadas tratam 429 e erros de servidor. Mensagens de erro não reproduzem o corpo bruto do provedor. Não há renovação automática do Client Secret ou do consentimento bancário.
+
+## Três formas de testar
+
+| Modo | Dados e rede | Configuração |
 | --- | --- | --- |
-| Autenticar | `POST /auth`, corpo `clientId` e `clientSecret`, retorno `apiKey`; cabeçalho `X-API-KEY` nas leituras | [Quickstart](https://docs.pluggy.ai/en/docs/quickstart) |
-| Validar sandbox e estado | `GET /items/{id}`, `connector.isSandbox`, `status`, `executionStatus` | [Retrieve Item](https://docs.pluggy.ai/en/reference/items/items-retrieve) |
-| Listar contas | `GET /accounts?itemId=…`, envelope `page`, `totalPages`, `results` | [Accounts](https://docs.pluggy.ai/en/reference/account/accounts-list) |
-| Ler transações | `GET /v2/transactions?accountId=…`; `next` é query opaca, termina em `null` | [Transactions por cursor](https://docs.pluggy.ai/en/reference/transaction/transactions-list-by-cursor) |
-| Modelos de dados | Campos e enumerações validados na especificação pública | [OpenAPI](https://docs.pluggy.ai/openapi/pluggy-api.json) |
+| Demo local (`--demo`) | Fixtures do repositório; sem chamadas Pluggy | Dispensa credenciais; não lê arquivos privados |
+| Sandbox Pluggy | Dados fictícios servidos pela API externa | Exige aplicação, credenciais e item sandbox |
+| Dados reais | Dados autorizados disponíveis no provedor | Exige acesso da aplicação, item autorizado e PLUGGY_ALLOW_REAL_DATA=true |
 
-O [guia de conceitos](https://v2.docs.pluggy.ai/en/reference/basic-concepts) informa descontinuação de `GET /transactions` em 31/12/2026; por isso o projeto usa `/v2/transactions`. A referência de contas lista somente `itemId` e `type` como filtros, embora o guia geral documente `page` nos endpoints anteriores à v2. O adaptador pede páginas adicionais apenas se `totalPages` exigir e rejeita páginas repetidas. Esse comportamento deverá ser confirmado com o sandbox autenticado.
+Não confundir demo local com sandbox remoto. O [guia de avaliação](../guias/avaliacao-end-to-end.md) usa exclusivamente a demo local. Dashboard e portais de acesso pessoal podem ter fluxos e elegibilidades diferentes: um item visível em um portal não comprova acesso pelas credenciais configuradas. Planos, preços e liberações devem ser confirmados diretamente com a Pluggy; não são requisitos para executar a demo.
 
-Segundo o [guia de sandbox](https://docs.pluggy.ai/en/docs/guides/sandbox), o host é compartilhado com produção, os dados são sintéticos e podem mudar, e itens sem atualização por mais de 30 dias podem ser removidos. Não existe um host separado usado por este projeto. Não foi encontrado, nas páginas consultadas, um número garantido de requisições gratuitas de sandbox aplicável a esta conta.
+## O que o backend consulta
 
-## API de faturas — 02/11/2026
+| Endpoint Pluggy | Uso |
+| --- | --- |
+| POST /auth | Obter API Key no servidor |
+| GET /items/{itemId} | Validar conexão, estado, consentimento e sandbox |
+| GET /accounts?itemId=… | Descobrir contas e cartões |
+| GET /bills?accountId=… | Listar faturas do cartão |
+| GET /v2/transactions?accountId=… | Percorrer transações por cursor |
 
-- [Listar faturas](https://docs.pluggy.ai/en/reference/bill/bills-list): `GET /bills?accountId=…`, paginação `page`/`pageSize`; identificador `id`, vencimento `dueDate`, fechamento `billClosingDate`, valor `totalAmount` e moeda `totalAmountCurrencyCode`. O vínculo com o cartão vem do escopo da consulta, pois `accountId` pode não aparecer no objeto retornado.
-- [Transações e metadados de cartão](https://docs.pluggy.ai/en/docs/products/transactions): `creditCardMetadata.billId` identifica a fatura quando disponibilizado por Open Finance. `installmentNumber` e `totalInstallments` descrevem parcelas. Não presumir disponibilidade desses campos em todos os conectores.
-- A referência de `/v2/transactions` não documenta filtro `billId`; o serviço percorre os cursores do cartão e filtra pelo vínculo exato. Não estima fatura por mês. Valores de crédito são negativos na visão de fatura, débitos positivos.
-- A comparação de totais é informativa: encargos e pagamentos podem estar em estruturas próprias da fatura. Esta versão exporta lançamentos retornados, sem fabricar linhas de ajuste.
-- Exportação com [Apache POI 6.0.0](https://poi.apache.org/download.html), usando células de texto, data e número conforme o [guia oficial](https://poi.apache.org/components/spreadsheet/quick-guide.html). Serviço HTTP local usa o JDK; não há Spring ou infraestrutura adicional.
-- Testes locais não validam acesso real, cobertura do conector Santander nem compatibilidade de credenciais emitidas especificamente no Meu Pluggy.
+A lista de caminhos permitidos está em PluggyClient. O projeto valida o escopo das respostas, percorre páginas e rejeita inconsistências; filtros e relatórios são feitos no backend. O produto de investimentos existe na plataforma, mas **não há rotas ou tela de investimentos implementadas aqui**. Sua adoção exige validar cobertura e consentimento, além de desenvolver o adaptador.
 
-### Exportar despesas sem pagamentos da fatura
+## Atualização, faturas e limites
 
-A [referência de transações](https://docs.pluggy.ai/en/reference/transaction/transactions-retrieve) distingue `operationType=PAGAMENTO_FATURA` de compras (`PAGAMENTO`), estornos (`ESTORNO`) e outros tipos. O exportador exclui pagamentos identificados e exporta somente `POSTED`, mantendo estornos e demais créditos confirmados. Quando falta classificação específica, usa uma lista pequena de descrições exatas de pagamento em movimentos `CREDIT`, com aviso explícito; não trata qualquer crédito como pagamento.
+Consultar novamente o projeto não força sincronização no banco. `fetchedAt` registra o instante da consulta local, não garante que a instituição tenha atualizado os dados naquele instante. Ausência de lançamento não prova ausência de gasto.
 
-A [entidade de fatura](https://docs.pluggy.ai/en/docs/products/credit-card-bills) tem `totalAmount`, além de estruturas próprias para encargos e pagamentos. O total não representa necessariamente um lançamento individual. Divergências entre a soma exportada e esse total permanecem visíveis; a aplicação não inventa compras nem linhas de ajuste para fechar o valor. O JSON mantém tanto a visão integral quanto a visão exportável.
+Faturas vinculadas usam billId exato. A prévia usa pendentes sem vínculo e um intervalo inclusivo pela data do lançamento; ela não reconstrói uma fatura oficial. Parcelas futuras podem existir, por isso o filtro importa. Leia [fatura aberta](../api/fatura-aberta.md) e a [documentação de parcelas](https://docs.pluggy.ai/en/docs/products/credit-card-installments).
 
-### Dependências da CLI original
+O código exige item atualizado com execução bem-sucedida e verifica consentimento informado. Falhas de acesso, autenticação ou coleta não devem ser interpretadas como saldo zero. Dados reais não foram usados na revisão desta documentação.
 
-O backend foi migrado para Kotlin/JVM a pedido do usuário. Kotlin 2.4.21, Gradle Wrapper 9.3.0 e JDK 21, conforme a [matriz do Kotlin](https://kotlinlang.org/docs/gradle-configure-project.html) e a [compatibilidade do Gradle](https://docs.gradle.org/current/userguide/compatibility.html). A distribuição do Wrapper tem checksum SHA-256 fixado. JSON usa [kotlinx.serialization 1.11.0](https://kotlinlang.org/docs/serialization-get-started.html); testes usam [JUnit 6.1.3](https://docs.junit.org/6.1.3/overview.html). Versões diretas estão em `build.gradle.kts`. HTTP usa o JDK e o leitor local de `.env` não requer biblioteca adicional. Arquivos npm/TypeScript e suas dependências foram removidos.
+## Continuação
 
-## Critério para concluir o Marco 1
-
-O usuário já criou a aplicação e o item fictício, conferindo contas e transações no Dashboard. Falta validar a extração local autenticada com `.\gradlew.bat -q run` após preencher `.env`. Registrar apenas o sucesso, a contagem de contas/transações e eventuais diferenças de contrato; não copiar credenciais ou respostas brutas para logs ou commits.
+- [Configurar credenciais localmente](../guias/configuracao.md)
+- [Configurar múltiplas conexões](../guias/multiplos-bancos.md)
+- [Rotas da nossa API](../api/rotas.md)
+- [Registro histórico da prova de conceito](../historico/validacao-pluggy-2026-11.md)

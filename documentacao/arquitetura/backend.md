@@ -21,7 +21,7 @@ Testes ficam em `backend/src/test/kotlin`. Resultados do build ficam em `backend
 
 Faturas usam o vínculo billId; não são estimadas pelo mês da compra. A visão completa permanece no JSON. O XLSX usa lançamentos POSTED e exclui pagamentos identificados da própria fatura, mantendo estornos. Totais usam BigDecimal; diferenças são informadas sem inventar ajustes.
 
-Compras estrangeiras usam o valor convertido do provedor quando a moeda da conta corresponde à fatura. Sem conversão, a consulta retorna amount null e avisos; a exportação é bloqueada se uma linha exportável estiver sem conversão. Atualmente XLSX aceita fatura em BRL.
+Compras estrangeiras usam o valor convertido do provedor quando a moeda da conta corresponde à fatura. Sem conversão, a consulta retorna amount null e avisos; a exportação é bloqueada se uma linha exportável estiver sem conversão. As exportações XLSX atuais aceitam BRL. A prévia exporta pendentes selecionados, excluindo pagamentos; os extratos exportam confirmados, com saídas negativas.
 
 O extrato percorre transações disponíveis e filtra localmente o intervalo inclusivo. Resumos consideram somente POSTED; PENDING e status desconhecidos ficam separados. Entradas e saídas têm valores positivos; o fluxo líquido é entradas menos saídas, não saldo inicial/final.
 
@@ -32,3 +32,5 @@ Escuta em 127.0.0.1:8080. Há proteção de Host/origem e respostas no-store. Se
 ### Cartões unificados
 
 `UnifiedCards` valida a seleção, resolve os IDs antes das consultas e chama `BillingService.cards()` sequencialmente por banco. Retorna cartões com `connectionId` e `connectionName`, status por banco e resultado completo/parcial/falha. Reutiliza a validação de escopo existente; não consulta nem soma faturas nessa listagem. Consulte o [contrato](../api/cartoes-unificados.md).
+
+A lista unificada de cartões não agrega gastos. ConsolidatedStatement resolve IDs antes das consultas e omite integralmente um banco se alguma de suas contas falhar. JSON pode retornar resultado parcial; a exportação exige resultado completo. A API é de leitura (GET), não um CRUD completo: não cria nem altera recursos bancários. Consulte [regras financeiras](regras-financeiras.md).
